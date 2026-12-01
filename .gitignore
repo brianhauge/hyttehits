@@ -12,3 +12,6 @@ npm-debug.log*
 # OS
 .DS_Store
 Thumbs.db
+
+# Local install script (contains the admin password; never commit)
+install.sh
