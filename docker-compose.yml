@@ -35,7 +35,8 @@ services:
   web:
     build: .
     ports:
-      - "8081:80"
+      # Only reachable via ~/edge-proxy (https://birkehaven.dyndns.dk, http :8081 redirects)
+      - "127.0.0.1:18081:80"
     volumes:
       - ./index.html:/usr/share/nginx/hyttehits/index.html
       - ./styles.css:/usr/share/nginx/hyttehits/styles.css
