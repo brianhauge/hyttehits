@@ -38,7 +38,7 @@ let availablePlaylists = [];
 
 // Year range info from database
 let yearRangeInfo = {
-    min_year: 1960,
+    min_year: 1954,
     max_year: 2025,
     total_songs: 0
 };
@@ -349,9 +349,8 @@ async function loadYearRangeInfo() {
         
         yearRangeInfo = await response.json();
         
-        // Update default year range in game state to use the latest 25 years
-        const defaultStart = Math.max(yearRangeInfo.min_year, yearRangeInfo.max_year - 25);
-        gameState.yearStart = defaultStart;
+        // Default year range covers every song period in the database
+        gameState.yearStart = yearRangeInfo.min_year;
         gameState.yearEnd = yearRangeInfo.max_year;
         
         console.log('Year range info loaded:', yearRangeInfo);

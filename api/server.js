@@ -199,7 +199,7 @@ app.get('/api/songs/year-range-info', async (req, res) => {
     `);
     
     if (result.rows.length === 0 || !result.rows[0].min_year) {
-      return res.json({ min_year: 1960, max_year: 2025, total_songs: 0 });
+      return res.json({ min_year: 1954, max_year: 2025, total_songs: 0 });
     }
     
     res.json({
