@@ -112,6 +112,6 @@ CREATE INDEX idx_song_playlists_playlist_id ON song_playlists(playlist_id);
 
 -- Insert default playlists
 INSERT INTO playlists (name, description) VALUES
-    ('Modern', 'Modern songs (2016-2025)'),
+    ('Modern', 'Modern songs (2016-2026)'),
     ('Classic', 'Classic songs (1952-2025)')
 ON CONFLICT (name) DO NOTHING;

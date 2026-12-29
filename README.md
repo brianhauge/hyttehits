@@ -6,7 +6,7 @@ A web-based implementation of the Hytte Hits music party game with YouTube integ
 
 - Two-team gameplay
 - YouTube integration for playing real music
-- PostgreSQL database with 388 songs from Modern (2016-2025) and Classic (1952-2025) playlists
+- PostgreSQL database with 819 songs from Modern (2016-2026) and Classic (1954-2015) playlists
 - **Dynamic playlist system** - playlists are loaded from the database and can be managed through the admin panel
 - Automatic song status tracking (working/broken)
 - Interactive timeline showing guessed years in ascending order
@@ -117,8 +117,8 @@ Hytte Hits uses a flexible playlist system that allows you to organize songs in 
 - **Multiple Playlists per Song**: Songs can belong to multiple playlists simultaneously
 - **Automatic Game Integration**: Any playlist you create will automatically appear in the game's playlist selector
 - **Default Playlists**: The system comes with two default playlists:
-  - **Modern** (2016-2025): 136 contemporary songs
-  - **Classic** (1952-2025): 252 timeless classics
+  - **Modern** (2016-2026): 218 contemporary songs
+  - **Classic** (1954-2015): 601 timeless classics
 
 ### Creating New Playlists
 
@@ -502,8 +502,8 @@ The application automatically tracks song availability:
 
 ## Playlists
 
-### Modern Playlist (2016-2025)
-150+ popular songs from recent years including hits from:
+### Modern Playlist (2016-2026)
+200+ popular songs from recent years including hits from:
 - The Weeknd, Taylor Swift, Drake, Olivia Rodrigo, Harry Styles, and many more!
 
 ### Classic Playlist (1950s-2015)
@@ -523,7 +523,7 @@ hyttehits/
 ├── Dockerfile             # Web server container
 ├── Dockerfile.api         # API server container
 ├── init-db.sql           # Database schema (songs, users, sessions tables)
-├── songs-data.csv        # Song data (428 songs in CSV format)
+├── songs-data.csv        # Song data (819 songs in CSV format)
 ├── index.html            # Main game HTML structure
 ├── styles.css            # Game styling and layout
 ├── game.js               # Game logic and API integration
