@@ -23,8 +23,8 @@ function initYouTubePlayer(videoId) {
             videoId: videoId,
             playerVars: {
                 'autoplay': 1,
-                'controls': 1,
-                'disablekb': 0,
+                'controls': window.isTv ? 0 : 1,
+                'disablekb': window.isTv ? 1 : 0,
                 'modestbranding': 1,
                 'rel': 0,
                 'showinfo': 0,

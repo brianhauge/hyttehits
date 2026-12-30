@@ -120,6 +120,16 @@ The setup screen shows a QR code (during a game it is behind "Deltag på mobil")
 
 The main screen runs the game. `api/rooms.js` relays its public state to the phones, and their actions back, using server-sent events (`/api/rooms`). Rooms are kept in memory; the main screen and the phones reconnect by themselves if the API restarts.
 
+## Playing on a TV
+
+Open `/tv` in a browser on the TV. It is the same main screen with larger text, a layout that keeps clear of the screen edges, and full remote control support:
+
+- Arrows move the highlight, OK selects. On the year slider, left and right change the year; OK or down goes to the next handle.
+- Press OK on a team name to edit it, and OK again when done.
+- Back closes the QR code. Press it twice to leave the game.
+
+Android TV has no browser by default, so install one from the Play Store first. Phones join in the same way as with the normal main screen. The TV-only code is in `tv.js` and `tv.css`.
+
 ## Reporting a Wrong Video
 
 Press "Forkert video" twice, during the song or on the result, if the video does not match the song. The round does not count, the same team gets a new song, and the song gets the status `wrong_video` so it is no longer played. It appears under "Broken Songs" in the admin panel; saving it there puts it back in the game. The availability check leaves these songs alone.
@@ -547,6 +557,7 @@ hyttehits/
 ├── youtube.js            # YouTube API integration
 ├── room-host.js          # Main-screen side of phone play
 ├── join.html/.css/.js    # Page for phones
+├── tv.js / tv.css        # TV mode with remote control support
 ├── qrcode.js             # QR code generator (MIT, Kazuhiko Arase)
 ├── admin.html            # Admin panel HTML structure
 ├── admin.css             # Admin panel styling

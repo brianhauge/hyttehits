@@ -1,0 +1,339 @@
+/* TV mode: everything scales with the screen and stays inside the safe area,
+   because many TVs cut off the edges. Loaded by tv.js. */
+html.tv {
+    --safe-x: 4vw;
+    --safe-y: 3.5vh;
+    font-size: calc(100vw / 60);
+}
+
+.tv body {
+    overflow: hidden;
+}
+
+.tv :focus {
+    outline: 0.3rem solid #ffc107;
+    outline-offset: 0.2rem;
+}
+
+/* The highlight must follow the remote at once */
+.tv button,
+.tv input,
+.tv .year-slider-handle {
+    transition: none;
+}
+
+/* Setup */
+.tv #setup-screen.active {
+    flex-wrap: nowrap;
+    gap: 2rem;
+    height: 100vh;
+    min-height: 0;
+    padding: var(--safe-y) var(--safe-x);
+}
+
+.tv .setup-content {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    max-height: 100%;
+    max-width: none;
+    min-width: 0;
+    padding: 1.2rem 1.6rem;
+}
+
+.tv .setup-content h2 {
+    font-size: 1.6rem;
+    margin-bottom: 0.8rem;
+}
+
+.tv .game-info,
+.tv .year-slider-container > label {
+    display: none;
+}
+
+.tv #team-setup {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.tv .mode-selector,
+.tv .mode-content,
+.tv .year-slider-container {
+    margin-bottom: 0.5rem;
+}
+
+.tv .mode-option {
+    padding: 0.5rem;
+    position: relative;
+}
+
+.tv .mode-option input[type="radio"] {
+    display: block;
+    height: 100%;
+    inset: 0;
+    margin: 0;
+    opacity: 0;
+    position: absolute;
+    width: 100%;
+}
+
+.tv .mode-option:focus-within {
+    outline: 0.3rem solid #ffc107;
+}
+
+.tv .year-labels {
+    margin-bottom: 0;
+}
+
+.tv .year-label {
+    font-size: 1.2rem;
+    padding: 0.3rem 0.8rem;
+}
+
+.tv .year-song-count {
+    font-size: 1.1rem;
+    padding: 0;
+}
+
+.tv .year-slider-wrapper {
+    padding: 1rem 0;
+}
+
+.tv #team-setup h3 {
+    font-size: 1.1rem;
+    margin: 0.3rem 0 0.5rem;
+}
+
+.tv #team-list {
+    display: grid;
+    gap: 0.6rem 1.2rem;
+    grid-template-columns: 1fr 1fr;
+    min-height: 3.4rem;
+    overflow-y: auto;
+    padding: 0.5rem;
+}
+
+.tv .team-row {
+    margin: 0;
+}
+
+.tv .team-row input {
+    padding: 0.5rem 0.7rem;
+}
+
+.tv .team-color {
+    flex-basis: 0.7rem;
+    height: 2.2rem;
+}
+
+.tv .team-remove {
+    height: 2.4rem;
+    width: 2.4rem;
+}
+
+.tv #add-team {
+    margin: 0.6rem 0 0.8rem 0.5rem;
+    padding: 0.5rem 1rem;
+    width: max-content;
+}
+
+.tv #start-game {
+    flex-shrink: 0;
+    font-size: 1.4rem;
+    margin: 0 0.5rem 0.5rem;
+    padding: 0.7rem;
+}
+
+.tv .join-pane {
+    flex: 0 0 19rem;
+    max-height: 100%;
+    max-width: none;
+    overflow: hidden;
+    padding: 1.2rem;
+}
+
+.tv .join-pane p {
+    font-size: 1.1rem;
+}
+
+.tv .join-code {
+    display: block;
+    font-size: 2rem;
+}
+
+.tv .join-qr {
+    margin: 0.8rem auto;
+    max-width: 17rem;
+    min-height: 0;
+}
+
+.tv .join-overlay .join-pane {
+    flex: 0 1 28rem;
+}
+
+.tv .joined-players {
+    max-height: 5.5rem;
+}
+
+.tv .joined-players li {
+    font-size: 1rem;
+}
+
+/* Game: header, video and timeline share the screen instead of overlapping */
+.tv .current-team-indicator,
+.tv .video-container,
+.tv .guess-section {
+    position: static;
+}
+
+.tv .current-team-indicator {
+    position: relative;
+    padding: var(--safe-y) var(--safe-x) 0.6rem;
+}
+
+.tv .team-indicator-content,
+.tv .team-indicator-content #modal-team-name {
+    font-size: 1.7rem;
+}
+
+.tv .header-btn {
+    font-size: 1rem;
+    padding: 0.5rem 0.9rem;
+}
+
+/* One line, however many teams there are, to leave room for the video */
+.tv .scoreboard {
+    flex-wrap: nowrap;
+    font-size: 1.05rem;
+    margin-top: 0.4rem;
+}
+
+.tv .score-item {
+    gap: 0.5rem;
+    min-width: 0;
+    padding: 0.2rem 0.6rem;
+}
+
+/* On top of the video, so the video does not resize when phones point */
+.tv .phone-guess {
+    background: #ffc107;
+    color: #02020a;
+    font-size: 1.4rem;
+    left: 0;
+    margin: 0;
+    padding: 0.3rem var(--safe-x);
+    position: absolute;
+    right: 0;
+    top: 100%;
+}
+
+.tv .video-container {
+    flex: 1;
+    min-height: 0;
+}
+
+.tv #youtube-player {
+    height: 100%;
+    pointer-events: none;
+    width: 100%;
+}
+
+.tv .guess-section {
+    max-height: none;
+    overflow: visible;
+    padding: 0.4rem var(--safe-x) var(--safe-y);
+}
+
+.tv .guess-options {
+    padding: 0.6rem;
+    scrollbar-width: none;
+}
+
+.tv .guess-btn {
+    font-size: 1.15rem;
+    min-width: 7rem;
+    padding: 0.8rem 1rem;
+}
+
+.tv .guess-btn:focus {
+    background: #198754;
+    color: #ffffff;
+}
+
+.tv .guess-btn.locked:focus {
+    background: #ffc107;
+    color: #02020a;
+}
+
+.tv .guess-year-card {
+    max-width: 13rem;
+    min-width: 8rem;
+    padding: 0.5rem 0.8rem;
+}
+
+.tv .guess-year-card .year {
+    font-size: 1.7rem;
+    margin: 0;
+}
+
+.tv .guess-year-card .song-title,
+.tv .guess-year-card .song-artist {
+    font-size: 0.95rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Result and winner */
+.tv .result-content {
+    max-width: 40rem;
+    padding: 1.5rem 3rem;
+}
+
+.tv .result-content h3 {
+    font-size: 2.4rem;
+    margin-bottom: 0.6rem;
+}
+
+.tv .song-reveal {
+    margin: 1rem 0;
+    padding: 1rem;
+}
+
+.tv .reveal-song {
+    font-size: 1.9rem;
+}
+
+.tv .reveal-artist {
+    font-size: 1.4rem;
+    margin-bottom: 0.5rem;
+}
+
+.tv .reveal-year {
+    font-size: 2rem;
+}
+
+.tv .btn-link {
+    margin-top: 1rem;
+}
+
+.tv #winner-screen.active {
+    align-items: center;
+    display: flex;
+    height: 100vh;
+}
+
+.tv .winner-content {
+    max-width: 90vw;
+    padding: 2rem;
+}
+
+.tv .winner-message,
+.tv .final-scores {
+    margin-bottom: 1.5rem;
+}
+
+.tv .final-score {
+    padding: 0.8rem 1.2rem;
+}

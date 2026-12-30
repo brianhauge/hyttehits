@@ -201,6 +201,8 @@ function initYearSlider() {
         // Update labels
         labelMin.textContent = minYear;
         labelMax.textContent = maxYear;
+        handleMin.setAttribute('aria-valuenow', minYear);
+        handleMax.setAttribute('aria-valuenow', maxYear);
         handleMin.querySelector('.year-handle-tooltip').textContent = minYear;
         handleMax.querySelector('.year-handle-tooltip').textContent = maxYear;
         
@@ -320,6 +322,24 @@ function initYearSlider() {
     handleMax.addEventListener('mousedown', (e) => handleMouseDown(e, handleMax));
     handleMin.addEventListener('touchstart', (e) => handleTouchStart(e, handleMin));
     handleMax.addEventListener('touchstart', (e) => handleTouchStart(e, handleMax));
+    
+    // Arrow keys move the focused handle one year at a time
+    [handleMin, handleMax].forEach(handle => {
+        handle.tabIndex = 0;
+        handle.setAttribute('role', 'slider');
+        handle.setAttribute('aria-label', handle === handleMin ? 'Fra år' : 'Til år');
+        handle.addEventListener('keydown', (e) => {
+            const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+            if (!step) return;
+            e.preventDefault();
+            const year = parseInt(handle.getAttribute('data-year')) + step;
+            const lowest = handle === handleMin ? MIN_YEAR : parseInt(handleMin.getAttribute('data-year'));
+            const highest = handle === handleMin ? parseInt(handleMax.getAttribute('data-year')) : MAX_YEAR;
+            if (year < lowest || year > highest) return;
+            handle.setAttribute('data-year', year);
+            updateSlider();
+        });
+    });
     
     // Initial update
     updateSlider();
