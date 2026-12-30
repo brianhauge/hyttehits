@@ -4,7 +4,9 @@ A web-based implementation of the Hytte Hits music party game with YouTube integ
 
 ## Features
 
-- Two-team gameplay
+- 1-12 teams or players
+- **Play along on your phone**: scan the QR code on the main screen, see your timeline and place guesses
+- Report a wrong video during the game
 - YouTube integration for playing real music
 - PostgreSQL database with 1120 songs from Modern (2016-2026) and Classic (1954-2015) playlists
 - **Dynamic playlist system** - playlists are loaded from the database and can be managed through the admin panel
@@ -96,7 +98,7 @@ DATABASE_URL=postgresql://hyttehits:hyttehits123@localhost:5432/hyttehits npm st
 
 ## How to Play
 
-1. **Setup**: Two teams enter their names and select a playlist (dynamically loaded from the database)
+1. **Setup**: Add the teams, or let players join from their phones, and select a year range or playlist
 2. **Play a Song**: The current team hears a random track from the selected playlist
 3. **Make a Guess**: The team guesses where the song belongs in their timeline:
    - Before all existing years
@@ -105,8 +107,22 @@ DATABASE_URL=postgresql://hyttehits:hyttehits123@localhost:5432/hyttehits npm st
 4. **Check Result**: The song's actual year is revealed
    - If correct, the song is added to the timeline and the team scores a point
    - If incorrect, the team doesn't score and loses their turn
-5. **Switch Teams**: Play alternates between teams
+5. **Switch Teams**: The turn passes to the next team
 6. **Win**: First team to correctly place 10 songs in chronological order wins!
+
+## Playing on Phones
+
+The setup screen shows a QR code (during a game it is behind "Deltag på mobil"). It opens `/join`, where a player enters a name and picks or creates a team. New teams can only be created before the game starts.
+
+- Phones show the team's timeline and the score. The video only plays on the main screen.
+- When it is their turn, everyone on the team can point at a position. This is shown live on the main screen. The first one to press "Lås svar" locks the team's guess.
+- The song is not sent to the phones until it has been revealed.
+
+The main screen runs the game. `api/rooms.js` relays its public state to the phones, and their actions back, using server-sent events (`/api/rooms`). Rooms are kept in memory; the main screen and the phones reconnect by themselves if the API restarts.
+
+## Reporting a Wrong Video
+
+Press "Forkert video" twice, during the song or on the result, if the video does not match the song. The round does not count, the same team gets a new song, and the song gets the status `wrong_video` so it is no longer played. It appears under "Broken Songs" in the admin panel; saving it there puts it back in the game. The availability check leaves these songs alone.
 
 ## Playlist System
 
@@ -141,7 +157,7 @@ Hytte Hits uses a flexible playlist system that allows you to organize songs in 
 | year         | INTEGER   | Release year                          |
 | video_id     | VARCHAR   | YouTube video ID (unique)             |
 | playlist     | VARCHAR   | Playlist name (e.g., Modern, Classic)        |
-| status       | VARCHAR   | Song status (working/broken)          |
+| status       | VARCHAR   | Song status (working/broken/wrong_video) |
 | last_checked | TIMESTAMP | Last time status was checked          |
 | created_at   | TIMESTAMP | Record creation time                  |
 | updated_at   | TIMESTAMP | Last update time                      |
@@ -517,6 +533,7 @@ hyttehits/
 ├── api/
 │   ├── package.json       # API dependencies (express, pg, bcrypt, uuid, axios)
 │   ├── server.js          # Express API server with auth & admin endpoints
+│   ├── rooms.js           # Relay between main screen and phones
 │   ├── populate-db.js     # Database population script
 │   └── create-admin.js    # Admin user creation script
 ├── docker-compose.yml     # Docker services configuration
@@ -528,6 +545,9 @@ hyttehits/
 ├── styles.css            # Game styling and layout
 ├── game.js               # Game logic and API integration
 ├── youtube.js            # YouTube API integration
+├── room-host.js          # Main-screen side of phone play
+├── join.html/.css/.js    # Page for phones
+├── qrcode.js             # QR code generator (MIT, Kazuhiko Arase)
 ├── admin.html            # Admin panel HTML structure
 ├── admin.css             # Admin panel styling
 ├── admin.js              # Admin panel logic and API integration

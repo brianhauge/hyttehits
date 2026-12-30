@@ -479,7 +479,7 @@ async function loadBrokenSongs() {
     } catch (error) {
         console.error('Error loading broken songs:', error);
         document.getElementById('brokenSongsTableBody').innerHTML = 
-            `<tr><td colspan="6" class="loading">Error loading broken songs: ${error.message}</td></tr>`;
+            `<tr><td colspan="7" class="loading">Error loading broken songs: ${error.message}</td></tr>`;
     }
 }
 
@@ -487,7 +487,7 @@ function displayBrokenSongs(songs) {
     const tbody = document.getElementById('brokenSongsTableBody');
     
     if (songs.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="6" class="loading">No broken songs found</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="7" class="loading">No broken songs found</td></tr>';
         return;
     }
     
@@ -506,6 +506,7 @@ function displayBrokenSongs(songs) {
             <td>${escapeHtml(song.title)}</td>
             <td>${escapeHtml(song.artist)}</td>
             <td>${escapeHtml(playlistsText)}</td>
+            <td><span class="status-badge status-${song.status}">${song.status === 'wrong_video' ? 'wrong video' : song.status}</span></td>
             <td>${song.last_checked ? new Date(song.last_checked).toLocaleString() : 'Never'}</td>
             <td class="action-btns">
                 <button class="btn btn-success" onclick="findAlternative('${song.video_id}')">Find Alternative</button>

@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#14213d">
+    <title>Hytte Hits – spil med</title>
+    <link rel="stylesheet" href="/join.css">
+</head>
+<body>
+    <main>
+        <section id="code-view" class="view" hidden>
+            <h1>Hytte Hits</h1>
+            <form id="code-form">
+                <label for="code-input">Kode fra storskærmen</label>
+                <input id="code-input" maxlength="5" autocomplete="off" autocapitalize="characters" required>
+                <button type="submit" class="primary">Videre</button>
+            </form>
+        </section>
+
+        <section id="join-view" class="view" hidden>
+            <h1>Spil med</h1>
+            <form id="join-form">
+                <label for="name-input">Dit navn</label>
+                <input id="name-input" maxlength="20" autocomplete="given-name" required>
+                <fieldset>
+                    <legend>Vælg hold</legend>
+                    <div id="team-options"></div>
+                </fieldset>
+                <div id="new-team-field" hidden>
+                    <label for="team-input">Holdets navn</label>
+                    <input id="team-input" maxlength="20" autocomplete="off" placeholder="Samme som dit navn">
+                </div>
+                <button type="submit" class="primary">Deltag</button>
+            </form>
+        </section>
+
+        <section id="game-view" class="view" hidden>
+            <header id="team-header">
+                <div>
+                    <strong id="my-team"></strong>
+                    <span id="my-name"></span>
+                </div>
+                <strong id="my-score"></strong>
+            </header>
+            <p id="status" role="status"></p>
+            <div id="result" hidden>
+                <strong id="result-title"></strong>
+                <span id="result-song"></span>
+            </div>
+            <h2 id="timeline-title">Jeres tidslinje</h2>
+            <div id="timeline"></div>
+            <h2>Stillingen</h2>
+            <ol id="scores"></ol>
+            <button id="change-team" type="button" class="link">Skift hold eller navn</button>
+        </section>
+
+        <p id="message" role="alert"></p>
+    </main>
+    <div id="action-bar" hidden>
+        <button id="action-button" type="button" class="primary"></button>
+    </div>
+    <script src="/join.js"></script>
+</body>
+</html>

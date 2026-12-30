@@ -59,36 +59,43 @@
                         </div>
                     </div>
                     
-                    <h3>Holdnavne</h3>
-                    <div class="team-input">
-                        <label for="team1-name">Hold 1:</label>
-                        <input type="text" id="team1-name" value="Hold 1" maxlength="20">
-                    </div>
-                    <div class="team-input">
-                        <label for="team2-name">Hold 2:</label>
-                        <input type="text" id="team2-name" value="Hold 2" maxlength="20">
-                    </div>
+                    <h3>Hold / Spillere</h3>
+                    <div id="team-list"></div>
+                    <button id="add-team" type="button" class="btn btn-secondary">+ Tilføj Hold</button>
                     <button id="start-game" class="btn btn-primary">Start Spil</button>
                 </div>
             </div>
+
+            <aside class="join-pane">
+                <h3>Spil med på mobilen</h3>
+                <p>Scan koden, eller gå til <strong class="join-address"></strong> og skriv <strong class="join-code"></strong></p>
+                <div class="join-qr"></div>
+                <p class="join-offline">Mobilspil er ikke tilgængeligt lige nu. Prøver igen...</p>
+                <ul class="joined-players"></ul>
+            </aside>
         </div>
 
         <div id="game-screen" class="screen">
             <div class="game-content">
                 <div class="current-team-indicator" id="current-team-indicator">
-                    <div class="modal-team-scores">
-                        <div class="modal-team-score" id="modal-team1-score">
-                            <span class="modal-team-name" id="modal-team1-name">Hold 1</span>
-                            <span class="modal-score"><span id="modal-team1-points">0</span>/10</span>
-                        </div>
-                        <div class="team-indicator-content">
-                            <span id="modal-team-name">Hold 1</span>s Tur
-                        </div>
-                        <div class="modal-team-score" id="modal-team2-score">
-                            <span class="modal-team-name" id="modal-team2-name">Hold 2</span>
-                            <span class="modal-score"><span id="modal-team2-points">0</span>/10</span>
-                        </div>
+                    <div class="turn-row">
+                        <button id="toggle-join" type="button" class="header-btn">Deltag på mobil</button>
+                        <div class="team-indicator-content"><span id="modal-team-name"></span>s Tur</div>
+                        <button id="wrong-video" type="button" class="header-btn">Forkert video</button>
                     </div>
+                    <div id="scoreboard" class="scoreboard"></div>
+                    <div id="phone-guess" class="phone-guess hidden"></div>
+                </div>
+
+                <div id="join-overlay" class="join-overlay hidden">
+                    <aside class="join-pane">
+                        <h3>Spil med på mobilen</h3>
+                        <p>Scan koden, eller gå til <strong class="join-address"></strong> og skriv <strong class="join-code"></strong></p>
+                        <div class="join-qr"></div>
+                        <p class="join-offline">Mobilspil er ikke tilgængeligt lige nu. Prøver igen...</p>
+                        <ul class="joined-players"></ul>
+                        <p class="join-hint">Tryk for at lukke</p>
+                    </aside>
                 </div>
                 
                 <div class="video-container">
@@ -102,12 +109,14 @@
                 <div class="result-section hidden" id="result-section">
                     <div class="result-content">
                         <h3 id="result-title"></h3>
+                        <p id="result-guess" class="result-guess"></p>
                         <div class="song-reveal">
                             <p class="reveal-song"><strong id="reveal-song-title"></strong></p>
                             <p class="reveal-artist">af <span id="reveal-artist"></span></p>
                             <p class="reveal-year">Udgivet i <strong id="reveal-year"></strong></p>
                         </div>
                         <button id="continue-game" class="btn btn-primary">Fortsæt</button>
+                        <button id="wrong-video-result" type="button" class="btn btn-link">Forkert video</button>
                     </div>
                 </div>
             </div>
@@ -118,24 +127,18 @@
                 <h2>Vi har en HYTTE HITS MESTER!</h2>
                 <h3 id="winner-name"></h3>
                 <p class="winner-message">Tillykke!</p>
-                <div class="final-scores">
-                    <div class="final-score">
-                        <h4 id="final-team1-name">Hold 1</h4>
-                        <p>Point: <span id="final-team1-score">0</span></p>
-                    </div>
-                    <div class="final-score">
-                        <h4 id="final-team2-name">Hold 2</h4>
-                        <p>Point: <span id="final-team2-score">0</span></p>
-                    </div>
-                </div>
+                <div id="final-scores" class="final-scores"></div>
                 <button id="play-again" class="btn btn-primary">Spil Igen</button>
             </div>
         </div>
+        <div id="notice" class="notice hidden" role="status"></div>
     </div>
 
     <script src="https://www.youtube.com/iframe_api"></script>
     <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.2/dist/confetti.browser.min.js"></script>
     <script src="youtube.js"></script>
+    <script src="qrcode.js"></script>
+    <script src="room-host.js"></script>
     <script src="game.js"></script>
 </body>
 </html>

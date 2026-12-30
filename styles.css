@@ -349,7 +349,7 @@ body {
 /* Current Team Indicator (Header) */
 .current-team-indicator {
     text-align: center;
-    padding: 20px 30px;
+    padding: 12px 30px;
     width: 100%;
     transition: background-color 0.3s;
     position: absolute;
@@ -359,40 +359,11 @@ body {
     z-index: 100;
 }
 
-.current-team-indicator.team1 {
-    background: #7209b7;
-}
-
-.current-team-indicator.team2 {
-    background: #fb8500;
-}
-
-.modal-team-scores {
+.turn-row {
     display: flex;
     justify-content: space-between;
     align-items: center;
     gap: 20px;
-    width: 100%;
-}
-
-.modal-team-score {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 5px;
-    flex: 1;
-}
-
-.modal-team-name {
-    font-size: 1.2rem;
-    font-weight: bold;
-    color: white;
-}
-
-.modal-score {
-    font-size: 1rem;
-    color: white;
-    opacity: 0.9;
 }
 
 .team-indicator-content {
@@ -400,11 +371,71 @@ body {
     font-weight: bold;
     color: white;
     flex: 1;
-    text-align: center;
 }
 
 .team-indicator-content #modal-team-name {
     font-size: 1.8rem;
+}
+
+.header-btn {
+    background: rgba(0, 0, 0, 0.35);
+    border: 1px solid rgba(255, 255, 255, 0.5);
+    border-radius: 8px;
+    color: white;
+    cursor: pointer;
+    font-size: 0.9rem;
+    padding: 8px 14px;
+}
+
+.header-btn:hover {
+    background: rgba(0, 0, 0, 0.6);
+}
+
+.header-btn.armed,
+.btn-link.armed {
+    background: #dc3545;
+    border-color: #dc3545;
+    color: white;
+}
+
+.scoreboard {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px 10px;
+    margin-top: 10px;
+}
+
+.score-item {
+    background: #02020a;
+    border-left: 6px solid var(--team-color);
+    border-radius: 6px;
+    display: flex;
+    gap: 10px;
+    opacity: 0.75;
+    padding: 4px 12px;
+}
+
+.score-item.active {
+    opacity: 1;
+    outline: 2px solid white;
+}
+
+.score-name {
+    max-width: 180px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.score-points {
+    font-weight: bold;
+}
+
+.phone-guess {
+    font-size: 1.2rem;
+    font-weight: bold;
+    margin-top: 10px;
 }
 
 /* Video Container - Center of Screen */
@@ -499,6 +530,31 @@ body {
     transform: scale(1.05);
 }
 
+.guess-btn:disabled {
+    cursor: default;
+    transform: none;
+}
+
+.guess-btn.pointed {
+    border-color: #ffc107;
+    color: #ffc107;
+}
+
+.guess-btn.locked,
+.guess-btn.locked:hover {
+    background: #ffc107;
+    border-color: #ffc107;
+    color: #02020a;
+}
+
+.guess-names {
+    display: block;
+    font-size: 0.85rem;
+    max-width: 200px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
 .guess-year-card {
     background: linear-gradient(135deg, #198754 0%, #764ba2 100%);
     color: white;
@@ -526,6 +582,185 @@ body {
     font-size: 0.8rem;
     opacity: 0.85;
     font-style: italic;
+}
+
+/* Teams on the setup screen */
+.team-row {
+    align-items: center;
+    display: flex;
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
+.team-color {
+    border-radius: 4px;
+    flex: 0 0 14px;
+    height: 40px;
+}
+
+.team-row input {
+    background: #111111;
+    border: 2px solid #333333;
+    border-radius: 8px;
+    color: #ffffff;
+    flex: 1;
+    font-size: 1rem;
+    min-width: 0;
+    padding: 12px;
+}
+
+.team-row input:focus {
+    border-color: #198754;
+    outline: none;
+}
+
+.team-remove {
+    background: none;
+    border: none;
+    color: #cccccc;
+    cursor: pointer;
+    font-size: 1.6rem;
+    height: 44px;
+    width: 44px;
+}
+
+.team-remove:disabled {
+    opacity: 0.3;
+}
+
+#add-team {
+    display: block;
+    font-size: 1rem;
+    margin-bottom: 25px;
+    padding: 10px 20px;
+}
+
+/* Join pane with QR code */
+#setup-screen {
+    flex-wrap: wrap;
+    gap: 30px;
+}
+
+.join-pane {
+    background: #02020a;
+    border-radius: 20px;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+    max-width: 380px;
+    padding: 30px;
+    text-align: center;
+    width: 100%;
+}
+
+.join-pane h3 {
+    color: #28a745;
+    font-size: 1.4rem;
+    margin-bottom: 12px;
+}
+
+.join-pane p {
+    color: #cccccc;
+    line-height: 1.5;
+}
+
+.join-code {
+    color: #ffffff;
+    font-size: 1.4rem;
+    letter-spacing: 0.15em;
+}
+
+.join-address {
+    color: #ffffff;
+    overflow-wrap: anywhere;
+}
+
+.join-qr {
+    background: white;
+    border-radius: 10px;
+    margin: 20px auto;
+    max-width: 260px;
+    min-height: 200px;
+    overflow: hidden;
+}
+
+.join-qr svg {
+    display: block;
+    height: auto;
+    width: 100%;
+}
+
+.join-pane .join-offline,
+.join-pane.unavailable .join-qr {
+    display: none;
+}
+
+.join-pane.unavailable .join-offline {
+    color: #ffc107;
+    display: block;
+    margin: 20px 0;
+}
+
+.joined-players {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: center;
+    list-style: none;
+    max-height: 160px;
+    overflow-y: auto;
+}
+
+.joined-players li {
+    background: #1a1a24;
+    border-left: 5px solid var(--team-color);
+    border-radius: 6px;
+    padding: 6px 10px;
+}
+
+.joined-players li.offline {
+    opacity: 0.45;
+}
+
+.join-overlay {
+    align-items: center;
+    background: rgba(0, 0, 0, 0.8);
+    display: flex;
+    inset: 0;
+    justify-content: center;
+    position: fixed;
+    z-index: 1050;
+}
+
+.join-pane .join-hint {
+    color: #999999;
+    font-size: 0.9rem;
+    margin-top: 15px;
+}
+
+.notice {
+    background: #ffc107;
+    border-radius: 8px;
+    color: #02020a;
+    font-weight: bold;
+    left: 50%;
+    padding: 12px 24px;
+    position: fixed;
+    top: 45%;
+    transform: translateX(-50%);
+    z-index: 1200;
+}
+
+.btn-link {
+    background: none;
+    color: #cccccc;
+    display: block;
+    font-size: 0.95rem;
+    margin: 20px auto 0;
+    padding: 8px 16px;
+}
+
+.result-guess {
+    color: #cccccc;
+    font-size: 1.1rem;
 }
 
 /* Result Section */
@@ -620,7 +855,8 @@ body {
 
 .final-scores {
     display: flex;
-    gap: 30px;
+    flex-wrap: wrap;
+    gap: 20px;
     justify-content: center;
     margin-bottom: 40px;
 }
@@ -682,30 +918,25 @@ body {
         padding: 10px 15px;
     }
     
-    .modal-team-scores {
-        flex-direction: row;
-        gap: 10px;
-        flex-wrap: wrap;
+
+
+
+
+    .turn-row {
+        gap: 8px;
     }
     
-    .modal-team-score {
-        flex: 0 1 auto;
-        min-width: 80px;
+    .header-btn {
+        font-size: 0.75rem;
+        padding: 8px;
     }
     
-    .modal-team-name {
-        font-size: 0.9rem;
-    }
-    
-    .modal-score {
+    .scoreboard {
         font-size: 0.8rem;
     }
     
     .team-indicator-content {
         font-size: 1rem;
-        flex: 1 1 100%;
-        order: -1;
-        margin-bottom: 5px;
     }
     
     .team-indicator-content #modal-team-name {
@@ -838,14 +1069,8 @@ body {
         font-size: 1.3rem;
     }
     
-    .modal-team-name {
-        font-size: 0.8rem;
-    }
-    
-    .modal-score {
-        font-size: 0.75rem;
-    }
-    
+
+
     .team-indicator-content {
         font-size: 0.9rem;
     }

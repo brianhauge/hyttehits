@@ -4,6 +4,7 @@ const { Pool } = require('pg');
 const bcrypt = require('bcrypt');
 const { v4: uuidv4 } = require('uuid');
 const axios = require('axios');
+const roomsRouter = require('./rooms');
 
 const app = express();
 const port = process.env.PORT || 3000;
@@ -409,8 +410,9 @@ app.patch('/api/songs/:videoId/status', async (req, res) => {
     const { videoId } = req.params;
     const { status } = req.body;
     
-    if (!['working', 'broken'].includes(status)) {
-      return res.status(400).json({ error: 'Invalid status. Must be "working" or "broken"' });
+    // 'broken': the video cannot be played. 'wrong_video': it plays, but shows the wrong song.
+    if (!['working', 'broken', 'wrong_video'].includes(status)) {
+      return res.status(400).json({ error: 'Invalid status. Must be "working", "broken" or "wrong_video"' });
     }
     
     const result = await pool.query(
@@ -598,7 +600,8 @@ app.delete('/api/admin/songs/:videoId', authenticateToken, async (req, res) => {
 // Check all songs for iframe loading
 app.post('/api/admin/songs/check-all', authenticateToken, async (req, res) => {
   try {
-    const result = await pool.query('SELECT video_id, title, artist FROM songs');
+    // Songs reported as wrong_video play fine, so this check must not clear the report
+    const result = await pool.query("SELECT video_id, title, artist FROM songs WHERE status <> 'wrong_video'");
     const songs = result.rows;
     
     res.json({
@@ -655,7 +658,7 @@ app.get('/api/admin/stats', authenticateToken, async (req, res) => {
       SELECT 
         COUNT(*) as total,
         SUM(CASE WHEN status = 'working' THEN 1 ELSE 0 END) as working,
-        SUM(CASE WHEN status = 'broken' THEN 1 ELSE 0 END) as broken
+        SUM(CASE WHEN status IN ('broken', 'wrong_video') THEN 1 ELSE 0 END) as broken
       FROM songs
     `);
     
@@ -782,7 +785,7 @@ app.get('/api/admin/songs/broken', authenticateToken, async (req, res) => {
       FROM songs s
       LEFT JOIN song_playlists sc ON s.id = sc.song_id
       LEFT JOIN playlists c ON sc.playlist_id = c.id
-      WHERE s.status = 'broken'
+      WHERE s.status IN ('broken', 'wrong_video')
       GROUP BY s.id
       ORDER BY s.year
     `);
@@ -1244,6 +1247,12 @@ app.get('/api/admin/game-stats', authenticateToken, async (req, res) => {
     res.status(500).json({ error: 'Internal server error' });
   }
 });
+
+// ============================================
+// ROOMS (PHONES JOINING A GAME)
+// ============================================
+
+app.use('/api/rooms', roomsRouter);
 
 // Health check endpoint
 app.get('/health', (req, res) => {

@@ -56,14 +56,18 @@ function initYouTubePlayer(videoId) {
 async function playVideo(videoId) {
     return new Promise(async (resolve, reject) => {
         // Set up error handler for this video
-        currentVideoErrorHandler = (error) => {
+        const errorHandler = (error) => {
+            clearTimeout(successTimeout);
             currentVideoErrorHandler = null;
             reject(new Error('Video failed to load'));
         };
 
+        currentVideoErrorHandler = errorHandler;
+
         // Set a timeout to detect if video loads successfully
         const successTimeout = setTimeout(() => {
-            currentVideoErrorHandler = null;
+            // A newer video may have installed its own handler by now
+            if (currentVideoErrorHandler === errorHandler) currentVideoErrorHandler = null;
             resolve();
         }, 3000); // If no error after 3 seconds, consider it successful
 

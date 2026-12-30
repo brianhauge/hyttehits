@@ -1,10 +1,19 @@
 // Game State
+const POINTS_TO_WIN = 10;
+const MAX_TEAMS = 12;
+const TEAM_COLORS = ['#7209b7', '#c75f00', '#0077b6', '#b5179e', '#2b7a3d', '#c1121f',
+    '#8a5a00', '#3a0ca3', '#00798c', '#9d0208', '#5a6b00', '#6d4c41'];
+
 const gameState = {
-    currentTeam: 1,
-    teams: {
-        1: { name: 'Hold 1', score: 0, timeline: [] },
-        2: { name: 'Hold 2', score: 0, timeline: [] }
-    },
+    phase: 'lobby', // 'lobby', 'guess', 'locked', 'result' or 'winner'
+    turn: 0, // Goes up with every song, so late guesses from phones can be ignored
+    teams: [], // { id, name, color, score, timeline, untouched }
+    currentTeamIndex: 0,
+    players: [], // People on phones: { id, name, teamId }
+    onlinePlayers: new Set(),
+    selections: {}, // Player id -> position they are pointing at this turn
+    guess: null, // { position, label, playerName }
+    lastResult: null,
     currentSong: null,
     usedSongIds: new Set(),
     gameMode: 'year-range', // 'playlist' or 'year-range'
@@ -101,6 +110,19 @@ async function initGame() {
 
     // Setup event listeners
     console.log('Setting up event listeners...');
+    addTeam('', true);
+    addTeam('', true);
+    document.getElementById('add-team').addEventListener('click', () => {
+        const team = addTeam('', true);
+        if (team) document.querySelector(`#team-list [data-team-id="${team.id}"] input`).select();
+    });
+    document.getElementById('toggle-join').addEventListener('click', () => {
+        document.getElementById('join-overlay').classList.toggle('hidden');
+    });
+    document.getElementById('join-overlay').addEventListener('click', event => event.currentTarget.classList.add('hidden'));
+    setupWrongVideoButton(document.getElementById('wrong-video'));
+    setupWrongVideoButton(document.getElementById('wrong-video-result'));
+    startRoom();
     document.getElementById('start-game').addEventListener('click', startGame);
     document.getElementById('continue-game').addEventListener('click', continueGame);
     document.getElementById('play-again').addEventListener('click', resetGame);
@@ -422,14 +444,9 @@ async function loadSongs() {
 // Start the game
 async function startGame() {
     try {
-        const team1Name = document.getElementById('team1-name').value || 'Hold 1';
-        const team2Name = document.getElementById('team2-name').value || 'Hold 2';
         const gameMode = gameState.gameMode;
         
         console.log('Starting game with mode:', gameMode);
-        
-        gameState.teams[1].name = team1Name;
-        gameState.teams[2].name = team2Name;
         
         let selectedDatabase = [];
         
@@ -462,8 +479,7 @@ async function startGame() {
         }
         
         // Update UI
-        document.getElementById('modal-team1-name').textContent = team1Name;
-        document.getElementById('modal-team2-name').textContent = team2Name;
+        updateScores();
         
         // Switch to game screen
         document.getElementById('setup-screen').classList.remove('active');
@@ -508,19 +524,22 @@ async function playNextSong() {
         
         gameState.currentSong = song;
         gameState.usedSongIds.add(song.video_id);
+        gameState.phase = 'guess';
+        gameState.selections = {};
+        gameState.guess = null;
+        gameState.lastResult = null;
+        const turn = ++gameState.turn;
         
         // Update team indicator
-        const currentTeam = gameState.currentTeam;
-        const teamName = gameState.teams[currentTeam].name;
-        const teamIndicator = document.getElementById('current-team-indicator');
-        const modalTeamName = document.getElementById('modal-team-name');
-        
-        modalTeamName.textContent = teamName;
-        teamIndicator.className = 'current-team-indicator team' + currentTeam;
+        const team = currentTeam();
+        document.getElementById('modal-team-name').textContent = team.name;
+        document.getElementById('current-team-indicator').style.backgroundColor = team.color;
+        updateScores();
         
         // Show guess options BEFORE loading video
         console.log('Showing guess options...');
         showGuessOptions();
+        publishState();
         
         // Play on YouTube
         console.log('Attempting to play video:', song.video_id);
@@ -530,7 +549,9 @@ async function playNextSong() {
         } catch (error) {
             console.error('Error playing video:', error);
             // Mark song as broken in database
-            await markSongAsBroken(song.video_id);
+            await setSongStatus(song.video_id, 'broken');
+            // The turn may be over already if someone guessed in the meantime
+            if (turn !== gameState.turn || gameState.phase !== 'guess') return;
             // Try next song silently
             console.log('Video could not be played. Trying next song...');
             playNextSong();
@@ -542,18 +563,20 @@ async function playNextSong() {
     }
 }
 
-// Mark a song as broken in the database
-async function markSongAsBroken(videoId) {
+// Update a song's status in the database. Returns whether it was saved.
+async function setSongStatus(videoId, status) {
     try {
-        await fetch(`${API_URL}/songs/${videoId}/status`, {
+        const response = await fetch(`${API_URL}/songs/${videoId}/status`, {
             method: 'PATCH',
             headers: {
                 'Content-Type': 'application/json'
             },
-            body: JSON.stringify({ status: 'broken' })
+            body: JSON.stringify({ status })
         });
+        return response.ok;
     } catch (error) {
-        console.error('Error marking song as broken:', error);
+        console.error('Error updating song status:', error);
+        return false;
     }
 }
 
@@ -578,64 +601,60 @@ async function logGamePlay(videoId, teamName, playlist, guessedCorrectly) {
     }
 }
 
+// Positions where a new card can go. The gap between two equal years is left out.
+function guessPositions(timeline) {
+    const positions = [];
+    for (let i = 0; i <= timeline.length; i++) {
+        const sameYear = i > 0 && i < timeline.length && timeline[i - 1].year === timeline[i].year;
+        if (!sameYear) positions.push(i);
+    }
+    return positions;
+}
+
+function positionLabel(timeline, position) {
+    if (timeline.length === 0) return 'Placer Første Kort';
+    if (position === 0) return `≤ ${timeline[0].year}`;
+    if (position === timeline.length) return `≥ ${timeline[timeline.length - 1].year}`;
+    return `${timeline[position - 1].year} - ${timeline[position].year}`;
+}
+
+function textElement(tag, className, text) {
+    const element = document.createElement(tag);
+    element.className = className;
+    element.textContent = text;
+    return element;
+}
+
 // Show guess options based on current timeline
 function showGuessOptions() {
-    const currentTeam = gameState.currentTeam;
-    const timeline = gameState.teams[currentTeam].timeline;
+    const timeline = currentTeam().timeline;
+    const positions = guessPositions(timeline);
     const guessOptions = document.getElementById('guess-options');
     
     guessOptions.innerHTML = '';
     
-    if (timeline.length === 0) {
-        // First card - no guess needed, just add it
-        const btn = document.createElement('button');
-        btn.className = 'guess-btn';
-        btn.textContent = 'Placer Første Kort';
-        btn.onclick = () => makeGuess(0);
-        guessOptions.appendChild(btn);
-    } else {
-        // Create guess options with year cards interspersed
-        for (let i = 0; i <= timeline.length; i++) {
-            // Check if we should show button for this position
-            let shouldShowButton = true;
-            
-            if (i > 0 && i < timeline.length) {
-                // Between two cards - don't show button if years are the same
-                if (timeline[i - 1].year === timeline[i].year) {
-                    shouldShowButton = false;
-                }
-            }
-            
-            // Add button for position (if appropriate)
-            if (shouldShowButton) {
-                const btn = document.createElement('button');
-                btn.className = 'guess-btn';
-                
-                if (i === 0) {
-                    btn.textContent = `≤ ${timeline[0].year}`;
-                } else if (i === timeline.length) {
-                    btn.textContent = `≥ ${timeline[timeline.length - 1].year}`;
-                } else {
-                    btn.textContent = `${timeline[i - 1].year} - ${timeline[i].year}`;
-                }
-                
-                btn.onclick = () => makeGuess(i);
-                guessOptions.appendChild(btn);
-            }
-            
-            // Add year card after button (except after last button)
-            if (i < timeline.length) {
-                const yearCard = document.createElement('div');
-                yearCard.className = 'guess-year-card';
-                yearCard.innerHTML = `
-                    <div class="year">${timeline[i].year}</div>
-                    <div class="song-title">${timeline[i].title}</div>
-                    <div class="song-artist">${timeline[i].artist}</div>
-                `;
-                guessOptions.appendChild(yearCard);
-            }
+    for (let i = 0; i <= timeline.length; i++) {
+        if (positions.includes(i)) {
+            const btn = document.createElement('button');
+            btn.className = 'guess-btn';
+            btn.dataset.position = i;
+            btn.append(textElement('span', 'guess-label', positionLabel(timeline, i)), textElement('span', 'guess-names', ''));
+            btn.onclick = () => makeGuess(i);
+            guessOptions.appendChild(btn);
+        }
+        
+        if (i < timeline.length) {
+            const yearCard = textElement('div', 'guess-year-card', '');
+            yearCard.append(
+                textElement('div', 'year', timeline[i].year),
+                textElement('div', 'song-title', timeline[i].title),
+                textElement('div', 'song-artist', timeline[i].artist)
+            );
+            guessOptions.appendChild(yearCard);
         }
     }
+    
+    showPhoneGuesses();
     
     // Scroll to center of the options after elements are added
     setTimeout(() => {
@@ -645,74 +664,114 @@ function showGuessOptions() {
     }, 0);
 }
 
-// Make a guess
-function makeGuess(position) {
-    const currentTeam = gameState.currentTeam;
-    const timeline = gameState.teams[currentTeam].timeline;
+// Show on the main screen where the phones are pointing, and the locked guess
+function showPhoneGuesses() {
+    const timeline = currentTeam().timeline;
+    const names = {};
+    const pointing = [];
+    Object.entries(gameState.selections).forEach(([playerId, position]) => {
+        const player = gameState.players.find(p => p.id === playerId);
+        if (!player) return;
+        (names[position] = names[position] || []).push(player.name);
+        pointing.push(`${player.name}: ${positionLabel(timeline, position)}`);
+    });
+    
+    document.querySelectorAll('#guess-options .guess-btn').forEach(btn => {
+        const position = Number(btn.dataset.position);
+        btn.querySelector('.guess-names').textContent = (names[position] || []).join(', ');
+        btn.classList.toggle('pointed', Boolean(names[position]));
+        btn.classList.toggle('locked', Boolean(gameState.guess) && gameState.guess.position === position);
+        btn.disabled = gameState.phase !== 'guess';
+    });
+    
+    const { guess } = gameState;
+    const status = document.getElementById('phone-guess');
+    status.textContent = guess
+        ? `${guess.playerName ? `${guess.playerName} gætter` : 'Gæt'}: ${guess.label}`
+        : pointing.join('  ·  ');
+    status.classList.toggle('hidden', !status.textContent);
+    
+    const lockedButton = document.querySelector('#guess-options .guess-btn.locked');
+    if (lockedButton) lockedButton.scrollIntoView({ block: 'nearest', inline: 'center' });
+}
+
+// Make a guess, either on the main screen or from a player's phone
+function makeGuess(position, player) {
+    const team = currentTeam();
+    const timeline = team.timeline;
     const song = gameState.currentSong;
     
-    let isCorrect = false;
+    if (gameState.phase !== 'guess' || !guessPositions(timeline).includes(position)) return;
+    gameState.phase = 'locked';
     
-    if (timeline.length === 0) {
-        // First card is always correct
-        isCorrect = true;
-    } else if (position === 0) {
-        // Before all cards
-        isCorrect = song.year <= timeline[0].year;
-    } else if (position === timeline.length) {
-        // After all cards
-        isCorrect = song.year >= timeline[timeline.length - 1].year;
-    } else {
-        // Between two cards
-        isCorrect = song.year >= timeline[position - 1].year && song.year <= timeline[position].year;
-    }
+    // The song must not be older than the card before it or newer than the card after it
+    const isCorrect = (position === 0 || song.year >= timeline[position - 1].year) &&
+        (position === timeline.length || song.year <= timeline[position].year);
     
-    // Stop playback (keep modal visible for result)
-    window.youtubeAPI.stopVideo();
+    gameState.guess = {
+        position,
+        label: positionLabel(timeline, position),
+        playerName: player ? player.name : null
+    };
+    showPhoneGuesses();
+    publishState();
     
     // Log the game play
-    const teamName = gameState.teams[currentTeam].name;
     const playlistOrYearRange = gameState.gameMode === 'playlist' 
         ? gameState.selectedPlaylist 
         : `${gameState.yearStart}-${gameState.yearEnd}`;
-    logGamePlay(song.video_id, teamName, playlistOrYearRange, isCorrect);
     
-    // Show result
-    showResult(isCorrect, position);
+    // Give everybody a moment to see a guess that came from a phone
+    const turn = gameState.turn;
+    setTimeout(() => {
+        if (turn !== gameState.turn || gameState.phase !== 'locked') return;
+        logGamePlay(song.video_id, team.name, playlistOrYearRange, isCorrect);
+        window.youtubeAPI.stopVideo();
+        showResult(isCorrect, position);
+    }, player ? 1500 : 0);
 }
 
 // Show result of guess
 function showResult(isCorrect, position) {
     const song = gameState.currentSong;
-    const resultSection = document.getElementById('result-section');
+    const team = currentTeam();
     const resultTitle = document.getElementById('result-title');
     
     resultTitle.textContent = isCorrect ? 'Rigtigt!' : 'Forkert!';
     resultTitle.className = isCorrect ? 'correct' : 'incorrect';
     
+    const { guess } = gameState;
+    document.getElementById('result-guess').textContent =
+        `${guess.playerName ? `${guess.playerName} (${team.name})` : team.name} gættede: ${guess.label}`;
     document.getElementById('reveal-song-title').textContent = song.title;
     document.getElementById('reveal-artist').textContent = song.artist;
     document.getElementById('reveal-year').textContent = song.year;
     
-    resultSection.classList.remove('hidden');
+    document.getElementById('result-section').classList.remove('hidden');
+    document.getElementById('join-overlay').classList.add('hidden');
+    
+    gameState.phase = 'result';
+    gameState.lastResult = {
+        correct: isCorrect,
+        teamId: team.id,
+        title: song.title,
+        artist: song.artist,
+        year: song.year
+    };
     
     // Play success sound and confetti if correct
     if (isCorrect) {
         playSuccessSound();
         launchConfetti();
         
-        const currentTeam = gameState.currentTeam;
-        gameState.teams[currentTeam].timeline.splice(position, 0, song);
-        gameState.teams[currentTeam].score++;
-        
-        // Check for winner
-        if (gameState.teams[currentTeam].score >= 10) {
-            setTimeout(() => showWinner(currentTeam), 2000);
-            return;
-        }
+        team.timeline.splice(position, 0, song);
+        team.score++;
     }
     
+    const won = team.score >= POINTS_TO_WIN;
+    document.getElementById('continue-game').textContent = won ? 'Se Vinderen' : 'Fortsæt';
     updateScores();
+    publishState();
 }
 
 // Play success sound
@@ -833,46 +892,126 @@ function launchConfetti() {
 
 // Continue to next turn
 function continueGame() {
+    if (gameState.phase !== 'result') return;
     document.getElementById('result-section').classList.add('hidden');
     
+    if (currentTeam().score >= POINTS_TO_WIN) {
+        showWinner(currentTeam());
+        return;
+    }
+    
     // Switch teams
-    gameState.currentTeam = gameState.currentTeam === 1 ? 2 : 1;
+    gameState.currentTeamIndex = (gameState.currentTeamIndex + 1) % gameState.teams.length;
     
     // Automatically play next song for the next team
     playNextSong();
 }
 
+// Buttons for reporting a wrong video ask for a second press, to avoid accidents
+function setupWrongVideoButton(button) {
+    const label = button.textContent;
+    let armedTurn = null;
+    let timer = null;
+    
+    function disarm() {
+        clearTimeout(timer);
+        armedTurn = null;
+        button.textContent = label;
+        button.classList.remove('armed');
+    }
+    
+    button.addEventListener('click', () => {
+        const confirmed = armedTurn === gameState.turn;
+        disarm();
+        if (confirmed) {
+            reportWrongVideo();
+            return;
+        }
+        armedTurn = gameState.turn;
+        button.textContent = 'Tryk igen for at bekræfte';
+        button.classList.add('armed');
+        timer = setTimeout(disarm, 4000);
+    });
+}
+
+// The video does not match the song: take it out of the game, cancel this round
+// and give the same team another song
+async function reportWrongVideo() {
+    if (gameState.phase !== 'guess' && gameState.phase !== 'result') return;
+    const song = gameState.currentSong;
+    const team = currentTeam();
+    
+    if (gameState.phase === 'result' && gameState.lastResult.correct) {
+        team.timeline.splice(team.timeline.indexOf(song), 1);
+        team.score--;
+    }
+    
+    const isOther = other => other.video_id !== song.video_id;
+    songCache.yearRange = songCache.yearRange.filter(isOther);
+    Object.keys(songCache.playlists).forEach(name => {
+        songCache.playlists[name] = songCache.playlists[name].filter(isOther);
+    });
+    
+    document.getElementById('result-section').classList.add('hidden');
+    playNextSong();
+    
+    const saved = await setSongStatus(song.video_id, 'wrong_video');
+    showNotice(saved
+        ? 'Videoen er markeret som forkert. Runden tæller ikke.'
+        : 'Runden tæller ikke, men markeringen kunne ikke gemmes.');
+}
+
+function showNotice(text) {
+    const notice = document.getElementById('notice');
+    notice.textContent = text;
+    notice.classList.remove('hidden');
+    clearTimeout(showNotice.timer);
+    showNotice.timer = setTimeout(() => notice.classList.add('hidden'), 4000);
+}
+
 // Update scores
 function updateScores() {
-    // Update modal scores
-    document.getElementById('modal-team1-points').textContent = gameState.teams[1].score;
-    document.getElementById('modal-team2-points').textContent = gameState.teams[2].score;
+    document.getElementById('scoreboard').replaceChildren(...gameState.teams.map(team => {
+        const item = textElement('div', 'score-item', '');
+        item.style.setProperty('--team-color', team.color);
+        item.classList.toggle('active', team === currentTeam());
+        item.append(
+            textElement('span', 'score-name', team.name),
+            textElement('span', 'score-points', `${team.score}/${POINTS_TO_WIN}`)
+        );
+        return item;
+    }));
 }
 
 // Show winner screen
-function showWinner(teamNum) {
+function showWinner(winner) {
     window.youtubeAPI.stopVideo();
-    document.getElementById('result-section').classList.add('hidden');
+    gameState.phase = 'winner';
     document.getElementById('game-screen').classList.remove('active');
     document.getElementById('winner-screen').classList.add('active');
+    document.getElementById('winner-name').textContent = winner.name;
     
-    const winnerName = gameState.teams[teamNum].name;
-    document.getElementById('winner-name').textContent = winnerName;
-    
-    document.getElementById('final-team1-name').textContent = gameState.teams[1].name;
-    document.getElementById('final-team1-score').textContent = gameState.teams[1].score;
-    document.getElementById('final-team2-name').textContent = gameState.teams[2].name;
-    document.getElementById('final-team2-score').textContent = gameState.teams[2].score;
+    const ranking = [...gameState.teams].sort((a, b) => b.score - a.score);
+    document.getElementById('final-scores').replaceChildren(...ranking.map(team => {
+        const item = textElement('div', 'final-score', '');
+        item.append(textElement('h4', '', team.name), textElement('p', '', `Point: ${team.score}`));
+        return item;
+    }));
+    publishState();
 }
 
-// Reset game
+// Reset game. Teams and players stay, so the same people can play again.
 function resetGame() {
-    gameState.currentTeam = 1;
-    gameState.teams[1].score = 0;
-    gameState.teams[1].timeline = [];
-    gameState.teams[2].score = 0;
-    gameState.teams[2].timeline = [];
+    gameState.phase = 'lobby';
+    gameState.currentTeamIndex = 0;
+    gameState.teams.forEach(team => {
+        team.score = 0;
+        team.timeline = [];
+    });
     gameState.currentSong = null;
+    gameState.guess = null;
+    gameState.lastResult = null;
+    gameState.selections = {};
     gameState.usedSongIds.clear();
     
     window.youtubeAPI.stopVideo();
@@ -880,7 +1019,201 @@ function resetGame() {
     document.getElementById('winner-screen').classList.remove('active');
     document.getElementById('setup-screen').classList.add('active');
     
-    updateScores();
+    renderTeams();
+    publishState();
+}
+
+// ============================================
+// TEAMS AND PLAYERS
+// ============================================
+
+function currentTeam() {
+    return gameState.teams[gameState.currentTeamIndex];
+}
+
+// Untouched teams have a default name and are taken over by the first phone
+// that creates its own team
+function addTeam(name, untouched = false) {
+    const { teams } = gameState;
+    if (teams.length >= MAX_TEAMS) return null;
+    
+    let number = 1;
+    while (teams.some(team => team.name === `Hold ${number}`)) number++;
+    const team = {
+        id: Math.max(0, ...teams.map(t => t.id)) + 1,
+        name: name || `Hold ${number}`,
+        color: TEAM_COLORS.find(color => !teams.some(t => t.color === color)),
+        score: 0,
+        timeline: [],
+        untouched
+    };
+    teams.push(team);
+    renderTeams();
+    publishState();
+    return team;
+}
+
+function removeTeam(team) {
+    gameState.teams = gameState.teams.filter(t => t !== team);
+    gameState.players.forEach(player => {
+        if (player.teamId === team.id) player.teamId = null;
+    });
+    renderTeams();
+    publishState();
+}
+
+// Draw the team list on the setup screen and the player lists in the join panes
+function renderTeams() {
+    const { teams } = gameState;
+    const list = document.getElementById('team-list');
+    
+    // Keep existing rows, so a name being typed is not lost when a phone joins
+    const rows = new Map([...list.children].map(row => [Number(row.dataset.teamId), row]));
+    teams.forEach(team => {
+        let row = rows.get(team.id);
+        rows.delete(team.id);
+        if (!row) {
+            row = textElement('div', 'team-row', '');
+            row.dataset.teamId = team.id;
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.maxLength = 20;
+            input.setAttribute('aria-label', 'Holdnavn');
+            input.addEventListener('input', () => {
+                team.name = input.value.trim() || `Hold ${team.id}`;
+                team.untouched = false;
+                renderPlayers();
+                publishState();
+            });
+            const remove = textElement('button', 'team-remove', '×');
+            remove.type = 'button';
+            remove.setAttribute('aria-label', 'Fjern hold');
+            remove.addEventListener('click', () => removeTeam(team));
+            row.append(textElement('span', 'team-color', ''), input, remove);
+            list.appendChild(row);
+        }
+        row.querySelector('.team-color').style.backgroundColor = team.color;
+        const input = row.querySelector('input');
+        if (document.activeElement !== input) input.value = team.name;
+        row.querySelector('.team-remove').disabled = teams.length === 1;
+    });
+    rows.forEach(row => row.remove());
+    document.getElementById('add-team').disabled = teams.length >= MAX_TEAMS;
+    renderPlayers();
+}
+
+function renderPlayers() {
+    const { teams, players, onlinePlayers } = gameState;
+    document.querySelectorAll('.joined-players').forEach(list => {
+        list.replaceChildren(...players.map(player => {
+            const team = teams.find(t => t.id === player.teamId);
+            const item = textElement('li', onlinePlayers.has(player.id) ? '' : 'offline',
+                `${player.name} – ${team ? team.name : 'vælger hold'}`);
+            item.style.setProperty('--team-color', team ? team.color : '#666666');
+            return item;
+        }));
+    });
+}
+
+// A phone joins, rejoins or changes team
+function joinPlayer(action) {
+    const { teams, players } = gameState;
+    const sameName = team => team.name.toLowerCase() === action.teamName.toLowerCase();
+    
+    let team = teams.find(t => t.id === action.teamId && (!action.teamName || sameName(t)));
+    if (!team && action.teamName) {
+        team = teams.find(sameName);
+        if (!team && gameState.phase === 'lobby') {
+            team = teams.find(t => t.untouched && !players.some(p => p.teamId === t.id));
+            if (team) {
+                team.name = action.teamName;
+                team.untouched = false;
+            } else {
+                team = addTeam(action.teamName);
+            }
+        }
+    }
+    
+    let player = players.find(p => p.id === action.playerId);
+    if (!player) {
+        // A phone that lost its connection for good comes back with a new id
+        player = players.find(p => p.id === action.replaces && !gameState.onlinePlayers.has(p.id));
+        if (player) {
+            delete gameState.selections[player.id];
+            player.id = action.playerId;
+        } else {
+            player = { id: action.playerId };
+            players.push(player);
+        }
+    }
+    player.name = action.name;
+    player.teamId = team ? team.id : null;
+    delete gameState.selections[player.id];
+    
+    renderTeams();
+    if (gameState.phase !== 'lobby' && gameState.phase !== 'winner') showPhoneGuesses();
+    publishState();
+}
+
+function handlePlayerAction(action) {
+    if (action.type === 'join') {
+        joinPlayer(action);
+        return;
+    }
+    
+    // Only the team whose turn it is can act, and only on the song playing now
+    const player = gameState.players.find(p => p.id === action.playerId);
+    if (!player || action.turn !== gameState.turn) return;
+    if (gameState.phase === 'lobby' || player.teamId !== currentTeam().id) return;
+    
+    if (action.type === 'next') {
+        continueGame();
+    } else if (action.type === 'guess') {
+        makeGuess(action.position, player);
+    } else if (gameState.phase === 'guess' && guessPositions(currentTeam().timeline).includes(action.position)) {
+        gameState.selections[player.id] = action.position;
+        showPhoneGuesses();
+        publishState();
+    }
+}
+
+function startRoom() {
+    window.roomHost.start({
+        onOpen(code, url) {
+            document.querySelectorAll('.join-qr').forEach(element => window.roomHost.drawQr(element, url));
+            document.querySelectorAll('.join-code').forEach(element => { element.textContent = code; });
+            document.querySelectorAll('.join-address').forEach(element => { element.textContent = `${location.host}/join`; });
+            document.querySelectorAll('.join-pane').forEach(element => element.classList.remove('unavailable'));
+        },
+        onUnavailable() {
+            document.querySelectorAll('.join-pane').forEach(element => element.classList.add('unavailable'));
+        },
+        onAction: handlePlayerAction,
+        onPresence(ids) {
+            gameState.onlinePlayers = new Set(ids);
+            renderPlayers();
+        }
+    });
+}
+
+// What the phones may know. The current song is only included once it is revealed.
+function publishState() {
+    const inTurn = ['guess', 'locked', 'result'].includes(gameState.phase);
+    window.roomHost.publish({
+        phase: gameState.phase,
+        turn: gameState.turn,
+        pointsToWin: POINTS_TO_WIN,
+        canCreateTeam: gameState.phase === 'lobby',
+        currentTeamId: inTurn || gameState.phase === 'winner' ? currentTeam().id : null,
+        teams: gameState.teams.map(({ id, name, color, score, timeline }) => ({
+            id, name, color, score,
+            timeline: timeline.map(({ year, title, artist }) => ({ year, title, artist }))
+        })),
+        players: gameState.players,
+        selections: gameState.selections,
+        guess: gameState.guess,
+        result: gameState.lastResult
+    });
 }
 
 // Initialize when page loads

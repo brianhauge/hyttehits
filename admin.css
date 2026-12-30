@@ -355,6 +355,11 @@ tbody tr:hover {
     color: #721c24;
 }
 
+.status-wrong_video {
+    background: #ffe5d0;
+    color: #8a3c00;
+}
+
 .status-unknown {
     background: #fff3cd;
     color: #856404;

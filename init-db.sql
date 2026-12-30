@@ -5,7 +5,7 @@ CREATE TABLE IF NOT EXISTS songs (
     artist VARCHAR(255) NOT NULL,
     year INTEGER NOT NULL,
     video_id VARCHAR(50) NOT NULL UNIQUE,
-    status VARCHAR(20) NOT NULL DEFAULT 'working', -- 'working' or 'broken'
+    status VARCHAR(20) NOT NULL DEFAULT 'working', -- 'working', 'broken' or 'wrong_video'
     last_checked TIMESTAMP DEFAULT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP

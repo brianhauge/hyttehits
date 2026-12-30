@@ -10,7 +10,7 @@ async function checkSongs() {
   
   try {
     console.log('Fetching all songs from database...');
-    const result = await client.query('SELECT video_id, title, artist, status FROM songs ORDER BY year, title');
+    const result = await client.query("SELECT video_id, title, artist, status FROM songs WHERE status <> 'wrong_video' ORDER BY year, title");
     const songs = result.rows;
     
     console.log(`Found ${songs.length} songs to check\n`);

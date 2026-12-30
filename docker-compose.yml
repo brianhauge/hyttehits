@@ -42,6 +42,11 @@ services:
       - ./styles.css:/usr/share/nginx/hyttehits/styles.css
       - ./game.js:/usr/share/nginx/hyttehits/game.js
       - ./youtube.js:/usr/share/nginx/hyttehits/youtube.js
+      - ./qrcode.js:/usr/share/nginx/hyttehits/qrcode.js
+      - ./room-host.js:/usr/share/nginx/hyttehits/room-host.js
+      - ./join.html:/usr/share/nginx/hyttehits/join.html
+      - ./join.css:/usr/share/nginx/hyttehits/join.css
+      - ./join.js:/usr/share/nginx/hyttehits/join.js
       - ./admin.html:/usr/share/nginx/hyttehits/admin.html
       - ./admin.css:/usr/share/nginx/hyttehits/admin.css
       - ./admin.js:/usr/share/nginx/hyttehits/admin.js
