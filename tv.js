@@ -72,11 +72,15 @@
 
     function stopEditing(input) {
         input.readOnly = true;
+        if (!input.value.trim()) input.value = input.placeholder;
     }
 
     function startEditing(input) {
         input.blur(); // Locks the field, so unlock it afterwards
         input.readOnly = false;
+        // Deleting a default name with a remote control is slow, so start empty
+        input.placeholder = input.value;
+        if (/^Spiller \d+$/.test(input.value)) input.value = '';
         input.focus();
         input.select();
     }

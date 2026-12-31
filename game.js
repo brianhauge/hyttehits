@@ -1,6 +1,7 @@
 // Game State
 const POINTS_TO_WIN = 10;
 const MAX_PLAYERS = 12;
+const MAX_FAILED_VIDEOS = 4;
 const PLAYER_COLORS = ['#7209b7', '#c75f00', '#0077b6', '#b5179e', '#2b7a3d', '#c1121f',
     '#8a5a00', '#3a0ca3', '#00798c', '#9d0208', '#5a6b00', '#6d4c41'];
 
@@ -36,6 +37,10 @@ const API_URL = '/api';
 
 // Songs in the chosen year range
 let songs = [];
+
+// Videos that failed since the last one that played. They are only marked as
+// broken once another video plays. If none do, the connection is the problem.
+let failedVideoIds = [];
 
 // Year range info from database
 let yearRangeInfo = {
@@ -406,12 +411,18 @@ async function playNextSong() {
         try {
             await window.youtubeAPI.playVideo(song.video_id);
             console.log('Video playing successfully');
+            failedVideoIds.forEach(videoId => setSongStatus(videoId, 'broken'));
+            failedVideoIds = [];
         } catch (error) {
             console.error('Error playing video:', error);
-            // Mark song as broken in database
-            await setSongStatus(song.video_id, 'broken');
+            failedVideoIds.push(song.video_id);
             // The turn may be over already if someone guessed in the meantime
             if (turn !== gameState.turn || gameState.phase !== 'guess') return;
+            if (failedVideoIds.length >= MAX_FAILED_VIDEOS) {
+                failedVideoIds.forEach(videoId => gameState.usedSongIds.delete(videoId));
+                failedVideoIds = [];
+                alert('YouTube kan ikke afspille videoer lige nu. Tjek internetforbindelsen, og tryk OK for at prøve igen.');
+            }
             // Try next song silently
             console.log('Video could not be played. Trying next song...');
             playNextSong();

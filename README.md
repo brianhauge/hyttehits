@@ -488,7 +488,7 @@ Response: {
 ## Automatic Song Status Management
 
 The application automatically tracks song availability:
-- When a YouTube video fails to load, the song is marked as "broken" in the database
+- When a YouTube video fails to load, the song is marked as "broken" in the database, but only once another video has played. If several in a row fail, the problem is the connection (or YouTube blocking it), and no songs are marked
 - Only "working" songs are returned in random song queries
 - This ensures a smooth gameplay experience without broken videos
 
