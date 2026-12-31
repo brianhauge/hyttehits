@@ -130,6 +130,12 @@ Open `/tv` in a browser on the TV. It is the same main screen with larger text, 
 
 Android TV has no browser by default, so install one from the Play Store first. Phones join in the same way as with the normal main screen. The TV-only code is in `tv.js` and `tv.css`.
 
+## Keeping the Song Secret
+
+YouTube's player shows the song title at the top and a related video at the bottom, and has no setting to hide them. `styles.css` makes the player slightly taller than its frame so both strips are cut off (`--title-strip` and `--related-strip`). `youtube.js` turns off subtitles. Subtitles that are part of the picture itself cannot be removed.
+
+YouTube refuses to play embedded videos on `http://127.0.0.1`, so use `http://localhost` when testing.
+
 ## Reporting a Wrong Video
 
 Press "Forkert video" twice, during the song or on the result, if the video does not match the song. The round does not count, the same team gets a new song, and the song gets the status `wrong_video` so it is no longer played. It appears under "Broken Songs" in the admin panel; saving it there puts it back in the game. The availability check leaves these songs alone.

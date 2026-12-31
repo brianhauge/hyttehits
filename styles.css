@@ -352,10 +352,7 @@ body {
     padding: 12px 30px;
     width: 100%;
     transition: background-color 0.3s;
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
+    position: relative;
     z-index: 100;
 }
 
@@ -432,40 +429,45 @@ body {
     font-weight: bold;
 }
 
+/* On top of the video, so the video does not resize when phones point */
 .phone-guess {
+    background: #ffc107;
+    color: #02020a;
     font-size: 1.2rem;
     font-weight: bold;
-    margin-top: 10px;
+    left: 0;
+    padding: 6px 20px;
+    position: absolute;
+    right: 0;
+    top: 100%;
 }
 
-/* Video Container - Center of Screen */
+/* Video between the header and the timeline.
+   YouTube shows the song title in the top 60px of its player, and a thumbnail of
+   a related video in the bottom 60px, below the seek bar. Neither can be turned
+   off. The player is therefore taller than its container, which cuts off both. */
 .video-container {
-    position: fixed;
-    top: -10px;
-    left: 0;
-    right: 0;
-    bottom: 200px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    --title-strip: 66px;
+    --related-strip: 62px;
     background: #000000;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    position: relative;
 }
 
 #youtube-player {
-    width: 95vw;
-    height: calc(100vh - 190px);
-    max-width: none;
-    border-radius: 0;
-    margin: 0;
+    border: none;
     display: block;
+    height: calc(100% + var(--title-strip) + var(--related-strip));
+    left: 0;
+    position: absolute;
+    top: calc(-1 * var(--title-strip));
+    width: 100%;
 }
 
 /* Guess Section - Footer with Timeline Cards */
 .guess-section {
-    position: fixed;
-    bottom: 0;
-    left: 0;
-    right: 0;
     text-align: center;
     padding: 20px;
     background: #02020a;
@@ -941,17 +943,6 @@ body {
     
     .team-indicator-content #modal-team-name {
         font-size: 1.2rem;
-    }
-    
-    /* Video Container Mobile */
-    .video-container {
-        bottom: 180px;
-        top: 0;
-    }
-    
-    #youtube-player {
-        width: 100vw;
-        height: calc(100vh - 180px);
     }
     
     /* Guess Section Mobile */

@@ -8,6 +8,16 @@ window.onYouTubeIframeAPIReady = function() {
     console.log('YouTube IFrame API Ready');
 };
 
+// Subtitles would give the song away. YouTube has no player setting that keeps
+// them off, so they are switched off whenever a video has loaded them.
+function hideSubtitles(player) {
+    try {
+        player.setOption('captions', 'track', {});
+    } catch (error) {
+        console.warn('Could not turn off subtitles:', error);
+    }
+}
+
 // Initialize YouTube Player
 function initYouTubePlayer(videoId) {
     return new Promise((resolve, reject) => {
@@ -42,7 +52,11 @@ function initYouTubePlayer(videoId) {
                         currentVideoErrorHandler(error);
                     }
                 },
+                'onApiChange': (event) => hideSubtitles(event.target),
                 'onStateChange': (event) => {
+                    if (event.data === YT.PlayerState.PLAYING) {
+                        hideSubtitles(event.target);
+                    }
                     if (event.data === YT.PlayerState.ENDED) {
                         console.log('Video ended');
                     }
