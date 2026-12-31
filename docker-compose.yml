@@ -47,6 +47,7 @@ services:
       - ./join.html:/usr/share/nginx/hyttehits/join.html
       - ./join.css:/usr/share/nginx/hyttehits/join.css
       - ./join.js:/usr/share/nginx/hyttehits/join.js
+      - ./compat.js:/usr/share/nginx/hyttehits/compat.js
       - ./tv.js:/usr/share/nginx/hyttehits/tv.js
       - ./tv.css:/usr/share/nginx/hyttehits/tv.css
       - ./admin.html:/usr/share/nginx/hyttehits/admin.html

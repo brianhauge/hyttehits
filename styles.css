@@ -628,7 +628,10 @@ body {
     align-items: center;
     background: rgba(0, 0, 0, 0.8);
     display: flex;
-    inset: 0;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    top: 0;
     justify-content: center;
     position: fixed;
     z-index: 1050;
@@ -993,3 +996,13 @@ body {
         font-size: 1.5rem;
     }
 }
+
+/* Older TV browsers without flex gap (see compat.js) */
+.no-flex-gap .turn-row > * + * { margin-left: 20px; }
+.no-flex-gap .scoreboard > * { margin: 3px 5px; }
+.no-flex-gap .score-item > * + * { margin-left: 10px; }
+.no-flex-gap .guess-options > * + * { margin-left: 12px; }
+.no-flex-gap .player-row > * + * { margin-left: 10px; }
+.no-flex-gap #setup-screen > * + * { margin-left: 30px; }
+.no-flex-gap .joined-players > * { margin: 4px; }
+.no-flex-gap .final-scores > * { margin: 10px; }

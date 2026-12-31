@@ -333,3 +333,11 @@ html.tv {
 .tv .final-score {
     padding: 0.8rem 1.2rem;
 }
+
+/* Older TV browsers without flex gap (see compat.js) */
+.tv.no-flex-gap #setup-screen > * + * { margin-left: 2rem; }
+.tv.no-flex-gap .turn-row > * { margin-left: 0; }
+.tv.no-flex-gap .turn-name,
+.tv.no-flex-gap .scoreboard { margin-right: 0.6rem; }
+.tv.no-flex-gap .scoreboard > * { margin: 0 0.4rem 0 0; }
+.tv.no-flex-gap .score-item > * + * { margin-left: 0.35rem; }
