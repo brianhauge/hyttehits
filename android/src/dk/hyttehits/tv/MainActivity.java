@@ -22,7 +22,6 @@ import android.widget.TextView;
 public class MainActivity extends Activity {
     private WebView web;
     private TextView offline;
-    private boolean failed;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -59,12 +58,13 @@ public class MainActivity extends Activity {
     }
 
     private void load() {
-        failed = false;
+        offline.setVisibility(View.GONE);
+        // Before the page loads. Later, it would move the highlight chosen by the page.
+        web.requestFocus();
         web.loadUrl(getString(R.string.url));
     }
 
     private void showOffline() {
-        failed = true;
         offline.setVisibility(View.VISIBLE);
         offline.requestFocus();
     }
@@ -118,13 +118,6 @@ public class MainActivity extends Activity {
         @Override
         public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse response) {
             if (request.isForMainFrame()) showOffline();
-        }
-
-        @Override
-        public void onPageFinished(WebView view, String url) {
-            if (failed) return;
-            offline.setVisibility(View.GONE);
-            web.requestFocus();
         }
 
         /** Start over if the browser runs out of memory. */
