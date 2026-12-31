@@ -17,6 +17,7 @@ const gameState = {
     lastResult: null,
     currentSong: null,
     usedSongIds: new Set(),
+    usedPeriods: new Set(), // Periods that have had a song in this round, see getRandomSong
     yearStart: 1954,
     yearEnd: 2025,
     sessionId: null // Session ID for tracking game plays
@@ -373,6 +374,19 @@ async function startGame() {
     }
 }
 
+// There are far more songs from around 2000 than from other years. To use the
+// whole range, it is split into periods of equal length (about 10 years, shorter
+// for a narrow range). Every period gets a song before any period gets another.
+function periodOf(song) {
+    const years = gameState.yearEnd - gameState.yearStart + 1;
+    const periods = Math.max(Math.round(years / 10), Math.min(5, years));
+    return Math.floor((song.year - gameState.yearStart) * periods / years);
+}
+
+function randomItem(items) {
+    return items[Math.floor(Math.random() * items.length)];
+}
+
 // Get a random song that hasn't been used
 function getRandomSong() {
     const availableSongs = songs.filter(song => !gameState.usedSongIds.has(song.video_id));
@@ -381,7 +395,14 @@ function getRandomSong() {
         gameState.usedSongIds.clear();
         return getRandomSong();
     }
-    return availableSongs[Math.floor(Math.random() * availableSongs.length)];
+    let candidates = availableSongs.filter(song => !gameState.usedPeriods.has(periodOf(song)));
+    if (candidates.length === 0) {
+        gameState.usedPeriods.clear();
+        candidates = availableSongs;
+    }
+    const period = randomItem([...new Set(candidates.map(periodOf))]);
+    gameState.usedPeriods.add(period);
+    return randomItem(candidates.filter(song => periodOf(song) === period));
 }
 
 // Play next song
@@ -868,6 +889,7 @@ function resetGame() {
     gameState.lastResult = null;
     gameState.selection = null;
     gameState.usedSongIds.clear();
+    gameState.usedPeriods.clear();
     
     window.youtubeAPI.stopVideo();
     

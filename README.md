@@ -96,7 +96,7 @@ DATABASE_URL=postgresql://hyttehits:hyttehits123@localhost:5432/hyttehits npm st
 ## How to Play
 
 1. **Setup**: Add the players, or let them join from their phones, and select a year range
-2. **Play a Song**: A random song from the year range is played for the current player
+2. **Play a Song**: A random song from the year range is played for the current player. The songs are spread evenly over the whole range, even though there are more songs from around 2000
 3. **Make a Guess**: The player guesses where the song belongs in their timeline:
    - Before all existing years
    - Between two years
