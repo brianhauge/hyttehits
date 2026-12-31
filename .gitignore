@@ -15,3 +15,6 @@ Thumbs.db
 
 # Local install script (contains the admin password; never commit)
 install.sh
+
+# Signing key for the Android app
+android/release.keystore

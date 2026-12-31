@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Hytte Hits</string>
+    <string name="url" translatable="false">https://birkehaven.dyndns.dk/tv</string>
+    <string name="offline">Kan ikke få forbindelse til Hytte Hits.\n\nTryk OK for at prøve igen.</string>
+    <color name="background">#14213d</color>
+    <style name="App" parent="@android:style/Theme.Material.NoActionBar.Fullscreen">
+        <item name="android:windowBackground">@color/background</item>
+    </style>
+</resources>

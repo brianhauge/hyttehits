@@ -125,7 +125,19 @@ Open `/tv` in a browser on the TV. It is the same main screen with larger text, 
 - Press OK on a player's name to edit it, and OK again when done.
 - Back closes the QR code. Press it twice to leave the game.
 
-Android TV has no browser by default, so install one from the Play Store first. Phones join in the same way as with the normal main screen. The TV-only code is in `tv.js` and `tv.css`.
+On Android TV, install the app below. Phones join in the same way as with the normal main screen. The TV-only code is in `tv.js` and `tv.css`.
+
+### Android TV App
+
+`hyttehits-tv.apk` shows `/tv` in a full-screen browser and appears among the TV's apps. The game itself still comes from the website, so the app rarely needs an update.
+
+1. Install "Downloader" from the Play Store on the TV.
+2. Allow Downloader to install unknown apps in the TV's settings, under Apps > Security.
+3. Open `https://birkehaven.dyndns.dk/apk` in Downloader and choose Install.
+
+To change the app, edit the files in `android/`, raise `versionCode` in `AndroidManifest.xml`, run `android/build.sh` and rebuild the web container. The address it opens is in `android/res/values/values.xml`. The build only needs Docker, and also works on a Raspberry Pi.
+
+The app is signed with `android/release.keystore`, which is not in git. Keep a copy: without it, updates cannot be installed over the existing app.
 
 ## Keeping the Song Secret
 
@@ -501,6 +513,8 @@ hyttehits/
 ├── youtube.js            # YouTube API integration
 ├── room-host.js          # Main-screen side of phone play
 ├── join.html/.css/.js    # Page for phones
+├── android/               # Source and build script for the Android TV app
+├── hyttehits-tv.apk      # The built app
 ├── tv.js / tv.css        # TV mode with remote control support
 ├── qrcode.js             # QR code generator (MIT, Kazuhiko Arase)
 ├── admin.html            # Admin panel HTML structure
