@@ -21,26 +21,21 @@
         <section id="join-view" class="view" hidden>
             <h1>Spil med</h1>
             <form id="join-form">
-                <label for="name-input">Dit navn</label>
-                <input id="name-input" maxlength="20" autocomplete="given-name" required>
-                <fieldset>
-                    <legend>Vælg hold</legend>
-                    <div id="team-options"></div>
+                <fieldset id="player-choice" hidden>
+                    <legend>Hvem er du?</legend>
+                    <div id="player-options"></div>
                 </fieldset>
-                <div id="new-team-field" hidden>
-                    <label for="team-input">Holdets navn</label>
-                    <input id="team-input" maxlength="20" autocomplete="off" placeholder="Samme som dit navn">
+                <div id="name-field">
+                    <label for="name-input">Dit navn</label>
+                    <input id="name-input" maxlength="20" autocomplete="given-name" required>
                 </div>
                 <button type="submit" class="primary">Deltag</button>
             </form>
         </section>
 
         <section id="game-view" class="view" hidden>
-            <header id="team-header">
-                <div>
-                    <strong id="my-team"></strong>
-                    <span id="my-name"></span>
-                </div>
+            <header id="player-header">
+                <strong id="my-name"></strong>
                 <strong id="my-score"></strong>
             </header>
             <p id="status" role="status"></p>
@@ -48,11 +43,11 @@
                 <strong id="result-title"></strong>
                 <span id="result-song"></span>
             </div>
-            <h2 id="timeline-title">Jeres tidslinje</h2>
+            <h2 id="timeline-title">Din tidslinje</h2>
             <div id="timeline"></div>
             <h2>Stillingen</h2>
             <ol id="scores"></ol>
-            <button id="change-team" type="button" class="link">Skift hold eller navn</button>
+            <button id="change-name" type="button" class="link">Skift navn</button>
         </section>
 
         <p id="message" role="alert"></p>

@@ -13,56 +13,34 @@
             <div class="setup-content">
                 <h2>Spil Opsætning</h2>
                 <div class="game-info">
-                    <p>Vælg sangliste og gæt årene!</p>
+                    <p>Vælg årsinterval og gæt årene!</p>
                     <p class="info-note">Musik leveret af YouTube</p>
                 </div>
                 
-                <div id="team-setup">
-                    <div class="mode-selector">
-                        <label class="mode-option">
-                            <input type="radio" name="game-mode" value="year-range" checked>
-                            <span>Årsinterval</span>
-                        </label>
-                        <label class="mode-option">
-                            <input type="radio" name="game-mode" value="playlist">
-                            <span>Playliste</span>
-                        </label>
-                    </div>
-                    
-                    <div id="playlist-mode" class="mode-content hidden">
-                        <div class="team-input">
-                            <label for="playlist-select">Vælg Playliste:</label>
-                            <select id="playlist-select">
-                                <option value="">Indlæser playlister...</option>
-                            </select>
+                <div id="game-setup">
+                    <div class="year-slider-container">
+                        <label>Vælg Årsinterval:</label>
+                        <div class="year-labels">
+                            <span id="year-start-label" class="year-label">...</span>
+                            <span id="year-song-count" class="year-song-count">0 sange</span>
+                            <span id="year-end-label" class="year-label">...</span>
                         </div>
-                    </div>
-                    
-                    <div id="year-range-mode" class="mode-content">
-                        <div class="year-slider-container">
-                            <label>Vælg Årsinterval:</label>
-                            <div class="year-labels">
-                                <span id="year-start-label" class="year-label">...</span>
-                                <span id="year-song-count" class="year-song-count">0 sange</span>
-                                <span id="year-end-label" class="year-label">...</span>
-                            </div>
-                            <div class="year-slider-wrapper">
-                                <div class="year-slider-track" id="year-slider-track">
-                                    <div class="year-slider-range" id="year-slider-range"></div>
-                                    <div class="year-slider-handle year-slider-handle-min" id="year-handle-min" data-year="2000">
-                                        <span class="year-handle-tooltip">2000</span>
-                                    </div>
-                                    <div class="year-slider-handle year-slider-handle-max" id="year-handle-max" data-year="2025">
-                                        <span class="year-handle-tooltip">2025</span>
-                                    </div>
+                        <div class="year-slider-wrapper">
+                            <div class="year-slider-track" id="year-slider-track">
+                                <div class="year-slider-range" id="year-slider-range"></div>
+                                <div class="year-slider-handle year-slider-handle-min" id="year-handle-min" data-year="2000">
+                                    <span class="year-handle-tooltip">2000</span>
+                                </div>
+                                <div class="year-slider-handle year-slider-handle-max" id="year-handle-max" data-year="2025">
+                                    <span class="year-handle-tooltip">2025</span>
                                 </div>
                             </div>
                         </div>
                     </div>
                     
-                    <h3>Hold / Spillere</h3>
-                    <div id="team-list"></div>
-                    <button id="add-team" type="button" class="btn btn-secondary">+ Tilføj Hold</button>
+                    <h3>Spillere</h3>
+                    <div id="player-list"></div>
+                    <button id="add-player" type="button" class="btn btn-secondary">+ Tilføj Spiller</button>
                     <button id="start-game" class="btn btn-primary">Start Spil</button>
                 </div>
             </div>
@@ -78,11 +56,10 @@
 
         <div id="game-screen" class="screen">
             <div class="game-content">
-                <div class="current-team-indicator" id="current-team-indicator">
+                <div class="turn-header" id="turn-header">
                     <div class="turn-row">
                         <button id="toggle-join" type="button" class="header-btn">Deltag på mobil</button>
-                        <div class="team-indicator-content"><span id="modal-team-name"></span>s Tur</div>
-                        <button id="wrong-video" type="button" class="header-btn">Forkert video</button>
+                        <div class="turn-name"><span id="turn-player-name"></span>s Tur</div>
                     </div>
                     <div id="scoreboard" class="scoreboard"></div>
                     <div id="phone-guess" class="phone-guess hidden"></div>
@@ -117,7 +94,7 @@
                             <p class="reveal-year">Udgivet i <strong id="reveal-year"></strong></p>
                         </div>
                         <button id="continue-game" class="btn btn-primary">Fortsæt</button>
-                        <button id="wrong-video-result" type="button" class="btn btn-link">Forkert video</button>
+                        <button id="wrong-video" type="button" class="btn btn-link">Forkert video</button>
                     </div>
                 </div>
             </div>

@@ -6,7 +6,7 @@
     document.documentElement.classList.add('tv');
     document.write('<link rel="stylesheet" href="/tv.css">');
 
-    const FOCUSABLE = 'button, input, select, .year-slider-handle';
+    const FOCUSABLE = 'button, input, .year-slider-handle';
     const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
     // Where focus starts in each view, most important first
     const DEFAULT_FOCUS = ['#continue-game', '#start-game', '#play-again'];
@@ -55,7 +55,9 @@
             const overlap = dx
                 ? Math.min(from.bottom, to.bottom) - Math.max(from.top, to.top)
                 : Math.min(from.right, to.right) - Math.max(from.left, to.left);
-            const aside = overlap > 0 ? 0 : Math.abs(dx ? centreY : centreX);
+            // Left and right stay on the same line
+            if (dx && overlap <= 0) return;
+            const aside = overlap > 0 ? 0 : Math.abs(centreX);
             const score = ahead + aside * 3;
             if (score < bestScore) {
                 best = element;
@@ -98,14 +100,12 @@
                 }
             } else if (current.id === 'year-handle-min') {
                 focusOn($('year-handle-max'));
-            } else if (current.matches('input[type="radio"]')) {
-                current.click();
             }
             return;
         }
         if (event.key === 'Escape' || event.key === 'GoBack' || event.key === 'BrowserBack') {
             event.preventDefault();
-            goBack();
+            if (goBack()) history.back();
             return;
         }
         if (!direction) return;
@@ -126,20 +126,22 @@
         if (target) focusOn(target);
     }
 
-    // The Back button closes the QR code, and needs a second press to leave the game
+    // The Back button closes the QR code, and needs a second press to leave the game.
+    // Returns whether to leave. The Android app calls this too.
     function goBack() {
         if (!$('join-overlay').classList.contains('hidden')) {
             $('join-overlay').classList.add('hidden');
             return false;
         }
         if (Date.now() < leaveUntil) {
-            history.back();
             return true;
         }
         leaveUntil = Date.now() + 4000;
         showNotice('Tryk tilbage igen for at forlade spillet');
         return false;
     }
+
+    window.tvBack = goBack;
 
     // An extra history entry is what lets the page catch the Back button
     function armHistory() {
@@ -150,13 +152,14 @@
 
     window.addEventListener('popstate', () => {
         historyArmed = false;
-        if (!goBack()) armHistory();
+        if (goBack()) history.back();
+        else armHistory();
     });
 
     document.addEventListener('keydown', onKeyDown, true);
 
     document.addEventListener('DOMContentLoaded', () => {
-        const lockNewInputs = () => document.querySelectorAll('#team-list input:not([data-tv])').forEach(input => {
+        const lockNewInputs = () => document.querySelectorAll('#player-list input:not([data-tv])').forEach(input => {
             input.dataset.tv = 'true';
             input.readOnly = true;
             input.addEventListener('blur', () => stopEditing(input));

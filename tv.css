@@ -51,35 +51,14 @@ html.tv {
     display: none;
 }
 
-.tv #team-setup {
+.tv #game-setup {
     display: flex;
     flex-direction: column;
     min-height: 0;
 }
 
-.tv .mode-selector,
-.tv .mode-content,
 .tv .year-slider-container {
     margin-bottom: 0.5rem;
-}
-
-.tv .mode-option {
-    padding: 0.5rem;
-    position: relative;
-}
-
-.tv .mode-option input[type="radio"] {
-    display: block;
-    height: 100%;
-    inset: 0;
-    margin: 0;
-    opacity: 0;
-    position: absolute;
-    width: 100%;
-}
-
-.tv .mode-option:focus-within {
-    outline: 0.3rem solid #ffc107;
 }
 
 .tv .year-labels {
@@ -100,12 +79,12 @@ html.tv {
     padding: 1rem 0;
 }
 
-.tv #team-setup h3 {
+.tv #game-setup h3 {
     font-size: 1.1rem;
     margin: 0.3rem 0 0.5rem;
 }
 
-.tv #team-list {
+.tv #player-list {
     display: grid;
     gap: 0.6rem 1.2rem;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -114,25 +93,25 @@ html.tv {
     padding: 0.5rem;
 }
 
-.tv .team-row {
+.tv .player-row {
     margin: 0;
 }
 
-.tv .team-row input {
+.tv .player-row input {
     padding: 0.5rem 0.7rem;
 }
 
-.tv .team-color {
+.tv .player-color {
     flex-basis: 0.7rem;
     height: 2.2rem;
 }
 
-.tv .team-remove {
+.tv .player-remove {
     height: 2.4rem;
     width: 2.4rem;
 }
 
-.tv #add-team {
+.tv #add-player {
     margin: 0.6rem 0 0.8rem 0.5rem;
     padding: 0.5rem 1rem;
     width: max-content;
@@ -181,34 +160,70 @@ html.tv {
 }
 
 /* Game */
-.tv .current-team-indicator {
-    padding: var(--safe-y) var(--safe-x) 0.6rem;
+/* Everything on one slim line, to leave the screen to the video */
+.tv .turn-header {
+    align-items: center;
+    display: flex;
+    gap: 0.6rem;
+    padding: 0.5rem var(--safe-x) 0.4rem;
 }
 
-.tv .team-indicator-content,
-.tv .team-indicator-content #modal-team-name {
-    font-size: 1.7rem;
+.tv .turn-row {
+    display: contents;
+}
+
+.tv .turn-name {
+    flex: 0 0 auto;
+    max-width: 14rem;
+    order: -1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.tv .turn-name,
+.tv .turn-name #turn-player-name {
+    font-size: 1.3rem;
 }
 
 .tv .header-btn {
-    font-size: 1rem;
-    padding: 0.5rem 0.9rem;
+    flex: 0 0 auto;
+    font-size: 0.8rem;
+    order: 1;
+    padding: 0.25rem 0.6rem;
 }
 
-/* Compact, to leave room for the video when there are many teams */
 .tv .scoreboard {
-    font-size: 1rem;
+    flex: 1;
+    flex-wrap: nowrap;
+    font-size: 0.9rem;
     gap: 0.4rem;
-    margin-top: 0.4rem;
+    justify-content: flex-start;
+    margin: 0;
+    min-width: 0;
+    padding: 2px;
 }
 
 .tv .score-item {
-    gap: 0.5rem;
-    padding: 0.1rem 0.5rem;
+    border-left-width: 0.3rem;
+    gap: 0.35rem;
+    min-width: 0;
+    padding: 0.1rem 0.4rem;
 }
 
 .tv .score-name {
     max-width: 7rem;
+    min-width: 0;
+}
+
+.tv .score-item.active {
+    flex-shrink: 0;
+}
+
+/* The name of the active player is already at the start of the line */
+.tv .score-item.active .score-name,
+.tv .score-goal {
+    display: none;
 }
 
 .tv .phone-guess {

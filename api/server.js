@@ -168,25 +168,6 @@ app.get('/api/auth/verify', authenticateToken, (req, res) => {
 // PUBLIC ROUTES
 // ============================================
 
-// Get all playlists (public endpoint for game interface)
-app.get('/api/playlists', async (req, res) => {
-  try {
-    const result = await pool.query(`
-      SELECT c.id, c.name, c.description, COUNT(sc.song_id) as song_count
-      FROM playlists c
-      LEFT JOIN song_playlists sc ON c.id = sc.playlist_id
-      LEFT JOIN songs s ON sc.song_id = s.id AND s.status = 'working'
-      GROUP BY c.id
-      HAVING COUNT(sc.song_id) > 0
-      ORDER BY c.name
-    `);
-    res.json(result.rows);
-  } catch (err) {
-    console.error('Error fetching playlists:', err);
-    res.status(500).json({ error: 'Internal server error' });
-  }
-});
-
 // Get year range from database (public endpoint for game interface)
 app.get('/api/songs/year-range-info', async (req, res) => {
   try {
@@ -242,41 +223,23 @@ app.get('/api/songs/counts-by-year', async (req, res) => {
 // PUBLIC SONG ROUTES
 // ============================================
 
-// Get all songs with playlists
+// Get all songs
 app.get('/api/songs', async (req, res) => {
   try {
-    const { status, playlist } = req.query;
+    const { status } = req.query;
     let query = `
-      SELECT s.*, 
-        COALESCE(
-          json_agg(
-            json_build_object('id', c.id, 'name', c.name) 
-            ORDER BY c.name
-          ) FILTER (WHERE c.id IS NOT NULL), 
-          '[]'
-        ) as playlists
-      FROM songs s
-      LEFT JOIN song_playlists sc ON s.id = sc.song_id
-      LEFT JOIN playlists c ON sc.playlist_id = c.id
+      SELECT * FROM songs
       WHERE 1=1
     `;
     const params = [];
     
     if (status) {
       params.push(status);
-      query += ` AND s.status = $${params.length}`;
+      query += ` AND status = $${params.length}`;
     }
     
-    if (playlist) {
-      params.push(playlist);
-      query += ` AND EXISTS (
-        SELECT 1 FROM song_playlists sc2 
-        JOIN playlists c2 ON sc2.playlist_id = c2.id 
-        WHERE sc2.song_id = s.id AND c2.name = $${params.length}
-      )`;
-    }
     
-    query += ' GROUP BY s.id ORDER BY s.year, s.title';
+    query += ' ORDER BY year, title';
     
     const result = await pool.query(query, params);
     res.json(result.rows);
@@ -307,27 +270,17 @@ app.get('/api/songs/year-range', async (req, res) => {
     }
     
     let query = `
-      SELECT s.*, 
-        COALESCE(
-          json_agg(
-            json_build_object('id', c.id, 'name', c.name) 
-            ORDER BY c.name
-          ) FILTER (WHERE c.id IS NOT NULL), 
-          '[]'
-        ) as playlists
-      FROM songs s
-      LEFT JOIN song_playlists sc ON s.id = sc.song_id
-      LEFT JOIN playlists c ON sc.playlist_id = c.id
-      WHERE s.year >= $1 AND s.year <= $2
+      SELECT * FROM songs
+      WHERE year >= $1 AND year <= $2
     `;
     const params = [startYear, endYear];
     
     if (status) {
       params.push(status);
-      query += ` AND s.status = $${params.length}`;
+      query += ` AND status = $${params.length}`;
     }
     
-    query += ' GROUP BY s.id ORDER BY s.year, s.title';
+    query += ' ORDER BY year, title';
     
     const result = await pool.query(query, params);
     res.json(result.rows);
@@ -340,39 +293,21 @@ app.get('/api/songs/year-range', async (req, res) => {
 // Get a random song
 app.get('/api/songs/random', async (req, res) => {
   try {
-    const { playlist, exclude } = req.query;
+    const { exclude } = req.query;
     let query = `
-      SELECT s.*, 
-        COALESCE(
-          json_agg(
-            json_build_object('id', c.id, 'name', c.name) 
-            ORDER BY c.name
-          ) FILTER (WHERE c.id IS NOT NULL), 
-          '[]'
-        ) as playlists
-      FROM songs s
-      LEFT JOIN song_playlists sc ON s.id = sc.song_id
-      LEFT JOIN playlists c ON sc.playlist_id = c.id
-      WHERE s.status = $1
+      SELECT * FROM songs
+      WHERE status = $1
     `;
     const params = ['working'];
     
-    if (playlist) {
-      params.push(playlist);
-      query += ` AND EXISTS (
-        SELECT 1 FROM song_playlists sc2 
-        JOIN playlists c2 ON sc2.playlist_id = c2.id 
-        WHERE sc2.song_id = s.id AND c2.name = $${params.length}
-      )`;
-    }
     
     if (exclude) {
       const excludeIds = exclude.split(',');
       params.push(excludeIds);
-      query += ` AND s.video_id != ALL($${params.length})`;
+      query += ` AND video_id != ALL($${params.length})`;
     }
     
-    query += ' GROUP BY s.id ORDER BY RANDOM() LIMIT 1';
+    query += ' ORDER BY RANDOM() LIMIT 1';
     
     const result = await pool.query(query, params);
     
@@ -437,143 +372,58 @@ app.patch('/api/songs/:videoId/status', async (req, res) => {
 
 // Update song
 app.put('/api/admin/songs/:videoId', authenticateToken, async (req, res) => {
-  const client = await pool.connect();
   try {
-    await client.query('BEGIN');
-    
     const { videoId } = req.params;
-    const { title, artist, year, video_id, status, playlists } = req.body;
+    const { title, artist, year, video_id, status } = req.body;
     
-    // Update song
-    const result = await client.query(
+    const result = await pool.query(
       'UPDATE songs SET title = $1, artist = $2, year = $3, video_id = $4, status = $5 WHERE video_id = $6 RETURNING *',
       [title, artist, year, video_id, status || 'working', videoId]
     );
     
     if (result.rows.length === 0) {
-      await client.query('ROLLBACK');
       return res.status(404).json({ error: 'Song not found' });
     }
-    
-    const song = result.rows[0];
-    
-    // Update playlists if provided
-    if (playlists && Array.isArray(playlists)) {
-      // Delete existing playlists
-      await client.query('DELETE FROM song_playlists WHERE song_id = $1', [song.id]);
-      
-      // Insert new playlists
-      for (const playlistId of playlists) {
-        await client.query(
-          'INSERT INTO song_playlists (song_id, playlist_id) VALUES ($1, $2) ON CONFLICT DO NOTHING',
-          [song.id, playlistId]
-        );
-      }
-    }
-    
-    await client.query('COMMIT');
     
     // Log audit
     await logAudit(req.user.user_id, 'update', 'song', video_id, { oldVideoId: videoId, newData: req.body }, getClientIp(req));
     
-    // Fetch updated song with playlists
-    const updatedResult = await pool.query(`
-      SELECT s.*, 
-        COALESCE(
-          json_agg(
-            json_build_object('id', c.id, 'name', c.name) 
-            ORDER BY c.name
-          ) FILTER (WHERE c.id IS NOT NULL), 
-          '[]'
-        ) as playlists
-      FROM songs s
-      LEFT JOIN song_playlists sc ON s.id = sc.song_id
-      LEFT JOIN playlists c ON sc.playlist_id = c.id
-      WHERE s.video_id = $1
-      GROUP BY s.id
-    `, [video_id]);
-    
-    res.json(updatedResult.rows[0]);
+    res.json(result.rows[0]);
   } catch (err) {
-    await client.query('ROLLBACK');
     console.error('Error updating song:', err);
     if (err.code === '23505') {
       res.status(409).json({ error: 'Song with this video ID already exists' });
     } else {
       res.status(500).json({ error: 'Internal server error' });
     }
-  } finally {
-    client.release();
   }
 });
 
 // Add a new song
 app.post('/api/admin/songs', authenticateToken, async (req, res) => {
-  const client = await pool.connect();
   try {
-    await client.query('BEGIN');
-    
-    const { title, artist, year, video_id, status, playlists } = req.body;
+    const { title, artist, year, video_id, status } = req.body;
     
     if (!title || !artist || !year || !video_id) {
-      await client.query('ROLLBACK');
       return res.status(400).json({ error: 'Missing required fields: title, artist, year, video_id' });
     }
     
-    if (!playlists || !Array.isArray(playlists) || playlists.length === 0) {
-      await client.query('ROLLBACK');
-      return res.status(400).json({ error: 'At least one playlist is required' });
-    }
-    
-    // Insert song
-    const result = await client.query(
+    const result = await pool.query(
       'INSERT INTO songs (title, artist, year, video_id, status) VALUES ($1, $2, $3, $4, $5) RETURNING *',
       [title, artist, year, video_id, status || 'working']
     );
     
-    const song = result.rows[0];
-    
-    // Insert playlists
-    for (const playlistId of playlists) {
-      await client.query(
-        'INSERT INTO song_playlists (song_id, playlist_id) VALUES ($1, $2) ON CONFLICT DO NOTHING',
-        [song.id, playlistId]
-      );
-    }
-    
-    await client.query('COMMIT');
-    
     // Log audit
-    await logAudit(req.user.user_id, 'create', 'song', video_id, { title, artist, year, playlists }, getClientIp(req));
+    await logAudit(req.user.user_id, 'create', 'song', video_id, { title, artist, year }, getClientIp(req));
     
-    // Fetch created song with playlists
-    const createdResult = await pool.query(`
-      SELECT s.*, 
-        COALESCE(
-          json_agg(
-            json_build_object('id', c.id, 'name', c.name) 
-            ORDER BY c.name
-          ) FILTER (WHERE c.id IS NOT NULL), 
-          '[]'
-        ) as playlists
-      FROM songs s
-      LEFT JOIN song_playlists sc ON s.id = sc.song_id
-      LEFT JOIN playlists c ON sc.playlist_id = c.id
-      WHERE s.video_id = $1
-      GROUP BY s.id
-    `, [video_id]);
-    
-    res.status(201).json(createdResult.rows[0]);
+    res.status(201).json(result.rows[0]);
   } catch (err) {
-    await client.query('ROLLBACK');
     console.error('Error adding song:', err);
     if (err.code === '23505') {
       res.status(409).json({ error: 'Song with this video ID already exists' });
     } else {
       res.status(500).json({ error: 'Internal server error' });
     }
-  } finally {
-    client.release();
   }
 });
 
@@ -662,29 +512,11 @@ app.get('/api/admin/stats', authenticateToken, async (req, res) => {
       FROM songs
     `);
     
-    // Get stats by playlist
-    const playlistStats = await pool.query(`
-      SELECT c.name, COUNT(sc.song_id) as count
-      FROM playlists c
-      LEFT JOIN song_playlists sc ON c.id = sc.playlist_id
-      GROUP BY c.id, c.name
-      ORDER BY c.name
-    `);
-    
     const stats = {
       total: parseInt(overallStats.rows[0].total),
       working: parseInt(overallStats.rows[0].working),
-      broken: parseInt(overallStats.rows[0].broken),
-      byPlaylist: {}
+      broken: parseInt(overallStats.rows[0].broken)
     };
-    
-    playlistStats.rows.forEach(row => {
-      stats.byPlaylist[row.name.toLowerCase()] = parseInt(row.count);
-    });
-    
-    // Keep modern/classic for backwards compatibility
-    stats.modern = stats.byPlaylist.modern || 0;
-    stats.classic = stats.byPlaylist.classic || 0;
     
     res.json(stats);
   } catch (err) {
@@ -774,139 +606,13 @@ app.post('/api/admin/songs/:videoId/find-alternative', authenticateToken, async 
 app.get('/api/admin/songs/broken', authenticateToken, async (req, res) => {
   try {
     const result = await pool.query(`
-      SELECT s.*, 
-        COALESCE(
-          json_agg(
-            json_build_object('id', c.id, 'name', c.name) 
-            ORDER BY c.name
-          ) FILTER (WHERE c.id IS NOT NULL), 
-          '[]'
-        ) as playlists
-      FROM songs s
-      LEFT JOIN song_playlists sc ON s.id = sc.song_id
-      LEFT JOIN playlists c ON sc.playlist_id = c.id
-      WHERE s.status IN ('broken', 'wrong_video')
-      GROUP BY s.id
-      ORDER BY s.year
+      SELECT * FROM songs
+      WHERE status IN ('broken', 'wrong_video')
+      ORDER BY year
     `);
     res.json(result.rows);
   } catch (err) {
     console.error('Error fetching broken songs:', err);
-    res.status(500).json({ error: 'Internal server error' });
-  }
-});
-
-// ============================================
-// PLAYLIST MANAGEMENT ROUTES
-// ============================================
-
-// Get all playlists
-app.get('/api/admin/playlists', authenticateToken, async (req, res) => {
-  try {
-    const result = await pool.query(`
-      SELECT c.*, COUNT(sc.song_id) as song_count
-      FROM playlists c
-      LEFT JOIN song_playlists sc ON c.id = sc.playlist_id
-      GROUP BY c.id
-      ORDER BY c.name
-    `);
-    res.json(result.rows);
-  } catch (err) {
-    console.error('Error fetching playlists:', err);
-    res.status(500).json({ error: 'Internal server error' });
-  }
-});
-
-// Create a new playlist
-app.post('/api/admin/playlists', authenticateToken, async (req, res) => {
-  try {
-    const { name, description } = req.body;
-    
-    if (!name) {
-      return res.status(400).json({ error: 'Playlist name required' });
-    }
-    
-    const result = await pool.query(
-      'INSERT INTO playlists (name, description) VALUES ($1, $2) RETURNING *',
-      [name, description || null]
-    );
-    
-    // Log audit
-    await logAudit(req.user.user_id, 'create', 'playlist', result.rows[0].id, { name, description }, getClientIp(req));
-    
-    res.status(201).json(result.rows[0]);
-  } catch (err) {
-    console.error('Error creating playlist:', err);
-    if (err.code === '23505') {
-      res.status(409).json({ error: 'Playlist with this name already exists' });
-    } else {
-      res.status(500).json({ error: 'Internal server error' });
-    }
-  }
-});
-
-// Update a playlist
-app.put('/api/admin/playlists/:id', authenticateToken, async (req, res) => {
-  try {
-    const { id } = req.params;
-    const { name, description } = req.body;
-    
-    if (!name) {
-      return res.status(400).json({ error: 'Playlist name required' });
-    }
-    
-    const result = await pool.query(
-      'UPDATE playlists SET name = $1, description = $2 WHERE id = $3 RETURNING *',
-      [name, description || null, id]
-    );
-    
-    if (result.rows.length === 0) {
-      return res.status(404).json({ error: 'Playlist not found' });
-    }
-    
-    // Log audit
-    await logAudit(req.user.user_id, 'update', 'playlist', id, { name, description }, getClientIp(req));
-    
-    res.json(result.rows[0]);
-  } catch (err) {
-    console.error('Error updating playlist:', err);
-    if (err.code === '23505') {
-      res.status(409).json({ error: 'Playlist with this name already exists' });
-    } else {
-      res.status(500).json({ error: 'Internal server error' });
-    }
-  }
-});
-
-// Delete a playlist
-app.delete('/api/admin/playlists/:id', authenticateToken, async (req, res) => {
-  try {
-    const { id } = req.params;
-    
-    // Check if playlist has songs
-    const checkResult = await pool.query(
-      'SELECT COUNT(*) FROM song_playlists WHERE playlist_id = $1',
-      [id]
-    );
-    
-    if (parseInt(checkResult.rows[0].count) > 0) {
-      return res.status(400).json({ 
-        error: 'Cannot delete playlist with associated songs. Remove songs from this playlist first.' 
-      });
-    }
-    
-    const result = await pool.query('DELETE FROM playlists WHERE id = $1 RETURNING *', [id]);
-    
-    if (result.rows.length === 0) {
-      return res.status(404).json({ error: 'Playlist not found' });
-    }
-    
-    // Log audit
-    await logAudit(req.user.user_id, 'delete', 'playlist', id, { name: result.rows[0].name }, getClientIp(req));
-    
-    res.json({ message: 'Playlist deleted successfully' });
-  } catch (err) {
-    console.error('Error deleting playlist:', err);
     res.status(500).json({ error: 'Internal server error' });
   }
 });
@@ -1108,15 +814,16 @@ app.get('/api/admin/audit-logs', authenticateToken, async (req, res) => {
 // Log a song play (public endpoint)
 app.post('/api/game-logs', async (req, res) => {
   try {
-    const { video_id, team_name, playlist, guessed_correctly, session_id } = req.body;
+    const { video_id, player_name, year_range, guessed_correctly, session_id } = req.body;
     
-    if (!video_id) {
-      return res.status(400).json({ error: 'video_id required' });
+    if (!video_id || !year_range) {
+      return res.status(400).json({ error: 'video_id and year_range required' });
     }
     
+    // The column names are from when the game had teams and playlists
     await pool.query(
       'INSERT INTO game_logs (video_id, team_name, playlist, guessed_correctly, session_id, ip_address) VALUES ($1, $2, $3, $4, $5, $6)',
-      [video_id, team_name, playlist || 'Modern', guessed_correctly, session_id, getClientIp(req)]
+      [video_id, player_name, year_range, guessed_correctly, session_id, getClientIp(req)]
     );
     
     res.status(201).json({ message: 'Game log created' });
@@ -1129,7 +836,7 @@ app.post('/api/game-logs', async (req, res) => {
 // Get game logs (admin only)
 app.get('/api/admin/game-logs', authenticateToken, async (req, res) => {
   try {
-    const { limit = 100, offset = 0, video_id, playlist, session_id } = req.query;
+    const { limit = 100, offset = 0, video_id, session_id } = req.query;
     
     let query = `
       SELECT gl.*, s.title, s.artist, s.year 
@@ -1142,11 +849,6 @@ app.get('/api/admin/game-logs', authenticateToken, async (req, res) => {
     if (video_id) {
       params.push(video_id);
       query += ` AND gl.video_id = $${params.length}`;
-    }
-    
-    if (playlist) {
-      params.push(playlist);
-      query += ` AND gl.playlist = $${params.length}`;
     }
     
     if (session_id) {
@@ -1166,11 +868,6 @@ app.get('/api/admin/game-logs', authenticateToken, async (req, res) => {
     if (video_id) {
       countParams.push(video_id);
       countQuery += ` AND video_id = $${countParams.length}`;
-    }
-    
-    if (playlist) {
-      countParams.push(playlist);
-      countQuery += ` AND playlist = $${countParams.length}`;
     }
     
     if (session_id) {
@@ -1200,15 +897,6 @@ app.get('/api/admin/game-stats', authenticateToken, async (req, res) => {
     // Total plays
     const totalResult = await pool.query('SELECT COUNT(*) FROM game_logs');
     stats.totalPlays = parseInt(totalResult.rows[0].count);
-    
-    // Plays by playlist
-    const playlistResult = await pool.query(
-      'SELECT playlist, COUNT(*) as count FROM game_logs GROUP BY playlist'
-    );
-    stats.byPlaylist = {};
-    playlistResult.rows.forEach(row => {
-      stats.byPlaylist[row.playlist] = parseInt(row.count);
-    });
     
     // Most played songs
     const mostPlayedResult = await pool.query(`

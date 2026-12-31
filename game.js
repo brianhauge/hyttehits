@@ -1,23 +1,21 @@
 // Game State
 const POINTS_TO_WIN = 10;
-const MAX_TEAMS = 12;
-const TEAM_COLORS = ['#7209b7', '#c75f00', '#0077b6', '#b5179e', '#2b7a3d', '#c1121f',
+const MAX_PLAYERS = 12;
+const PLAYER_COLORS = ['#7209b7', '#c75f00', '#0077b6', '#b5179e', '#2b7a3d', '#c1121f',
     '#8a5a00', '#3a0ca3', '#00798c', '#9d0208', '#5a6b00', '#6d4c41'];
 
 const gameState = {
     phase: 'lobby', // 'lobby', 'guess', 'locked', 'result' or 'winner'
     turn: 0, // Goes up with every song, so late guesses from phones can be ignored
-    teams: [], // { id, name, color, score, timeline, untouched }
-    currentTeamIndex: 0,
-    players: [], // People on phones: { id, name, teamId }
-    onlinePlayers: new Set(),
-    selections: {}, // Player id -> position they are pointing at this turn
-    guess: null, // { position, label, playerName }
+    players: [], // { id, name, color, score, timeline, untouched, phoneId }
+    currentPlayerIndex: 0,
+    onlinePhones: new Set(),
+    turnedAway: {}, // Phone id -> 'removed' or 'full', for phones without a player
+    selection: null, // Position the current player is pointing at on their phone
+    guess: null, // { position, label }
     lastResult: null,
     currentSong: null,
     usedSongIds: new Set(),
-    gameMode: 'year-range', // 'playlist' or 'year-range'
-    selectedPlaylist: 'Modern', // Playlist name (Modern, Classic, etc.)
     yearStart: 1954,
     yearEnd: 2025,
     sessionId: null // Session ID for tracking game plays
@@ -36,14 +34,8 @@ function getSessionId() {
 // API Configuration
 const API_URL = '/api';
 
-// Song cache
-let songCache = {
-    playlists: {}, // Will store songs by playlist name
-    yearRange: [] // Will store songs for year range mode
-};
-
-// Available playlists
-let availablePlaylists = [];
+// Songs in the chosen year range
+let songs = [];
 
 // Year range info from database
 let yearRangeInfo = {
@@ -62,17 +54,6 @@ async function initGame() {
     // Initialize session ID
     gameState.sessionId = getSessionId();
     console.log('Session ID:', gameState.sessionId);
-    
-    // Load playlists first
-    try {
-        console.log('Loading playlists from API...');
-        await loadPlaylists();
-        console.log(`Loaded ${availablePlaylists.length} playlists`);
-    } catch (error) {
-        console.error('Error loading playlists from API:', error);
-        alert('Failed to load playlists. Please make sure the API server is running.');
-        return;
-    }
     
     // Load year range info
     try {
@@ -94,66 +75,28 @@ async function initGame() {
         // Continue without song counts
     }
     
-    // Load songs from API
-    try {
-        console.log('Loading songs from API...');
-        await loadSongs();
-        const playlistCounts = Object.keys(songCache.playlists).map(cat => 
-            `${cat}: ${songCache.playlists[cat].length}`
-        ).join(', ');
-        console.log(`Loaded songs from database - ${playlistCounts}`);
-    } catch (error) {
-        console.error('Error loading songs from API:', error);
-        alert('Failed to load songs. Please make sure the API server is running.');
-        return;
-    }
-
     // Setup event listeners
     console.log('Setting up event listeners...');
-    addTeam('', true);
-    addTeam('', true);
-    document.getElementById('add-team').addEventListener('click', () => {
-        const team = addTeam('', true);
-        if (team) document.querySelector(`#team-list [data-team-id="${team.id}"] input`).select();
+    addPlayer('', true);
+    addPlayer('', true);
+    document.getElementById('add-player').addEventListener('click', () => {
+        const player = addPlayer('', true);
+        if (player) document.querySelector(`#player-list [data-player-id="${player.id}"] input`).select();
     });
     document.getElementById('toggle-join').addEventListener('click', () => {
         document.getElementById('join-overlay').classList.toggle('hidden');
     });
     document.getElementById('join-overlay').addEventListener('click', event => event.currentTarget.classList.add('hidden'));
     setupWrongVideoButton(document.getElementById('wrong-video'));
-    setupWrongVideoButton(document.getElementById('wrong-video-result'));
     startRoom();
     document.getElementById('start-game').addEventListener('click', startGame);
     document.getElementById('continue-game').addEventListener('click', continueGame);
     document.getElementById('play-again').addEventListener('click', resetGame);
     
-    // Setup mode selector listeners
-    const modeRadios = document.querySelectorAll('input[name="game-mode"]');
-    modeRadios.forEach(radio => {
-        radio.addEventListener('change', handleModeChange);
-    });
-    
     // Setup year slider
     initYearSlider();
     
     console.log('Game initialized successfully!');
-}
-
-// Handle mode change between playlist and year-range
-function handleModeChange(event) {
-    const mode = event.target.value;
-    gameState.gameMode = mode;
-    
-    const playlistMode = document.getElementById('playlist-mode');
-    const yearRangeMode = document.getElementById('year-range-mode');
-    
-    if (mode === 'playlist') {
-        playlistMode.classList.remove('hidden');
-        yearRangeMode.classList.add('hidden');
-    } else {
-        playlistMode.classList.add('hidden');
-        yearRangeMode.classList.remove('hidden');
-    }
 }
 
 // Initialize year range slider with drag functionality
@@ -345,41 +288,6 @@ function initYearSlider() {
     updateSlider();
 }
 
-// Load playlists from API and populate selector
-async function loadPlaylists() {
-    try {
-        const response = await fetch(`${API_URL}/playlists`);
-        
-        if (!response.ok) {
-            throw new Error('Failed to fetch playlists from API');
-        }
-        
-        availablePlaylists = await response.json();
-        
-        // Populate playlist selector
-        const playlistSelect = document.getElementById('playlist-select');
-        playlistSelect.innerHTML = '';
-        
-        availablePlaylists.forEach(playlist => {
-            const option = document.createElement('option');
-            option.value = playlist.name;
-            option.textContent = `${playlist.name}${playlist.description ? ' - ' + playlist.description : ''} (${playlist.song_count} sange)`;
-            playlistSelect.appendChild(option);
-        });
-        
-        // Set first playlist as default
-        if (availablePlaylists.length > 0) {
-            gameState.selectedPlaylist = availablePlaylists[0].name;
-        }
-        
-        console.log('Playlists loaded:', availablePlaylists.map(c => `${c.name} (${c.song_count} songs)`).join(', '));
-        
-    } catch (error) {
-        console.error('Error loading playlists:', error);
-        throw error;
-    }
-}
-
 // Load year range info from API
 async function loadYearRangeInfo() {
     try {
@@ -422,78 +330,23 @@ async function loadSongCountsByYear() {
     }
 }
 
-// Load songs from API
-async function loadSongs() {
-    try {
-        // Get all playlists first
-        const playlistsResponse = await fetch(`${API_URL}/songs?status=working`);
-        
-        if (!playlistsResponse.ok) {
-            throw new Error('Failed to fetch songs from API');
-        }
-        
-        const allSongs = await playlistsResponse.json();
-        
-        // Organize songs by playlist
-        songCache.playlists = {};
-        
-        allSongs.forEach(song => {
-            if (song.playlists && Array.isArray(song.playlists)) {
-                song.playlists.forEach(playlist => {
-                    if (!songCache.playlists[playlist.name]) {
-                        songCache.playlists[playlist.name] = [];
-                    }
-                    // Only add if not already in this playlist
-                    if (!songCache.playlists[playlist.name].find(s => s.video_id === song.video_id)) {
-                        songCache.playlists[playlist.name].push(song);
-                    }
-                });
-            }
-        });
-        
-        console.log('Loaded songs by playlist:', Object.keys(songCache.playlists).map(cat => 
-            `${cat}: ${songCache.playlists[cat].length} songs`
-        ).join(', '));
-        
-    } catch (error) {
-        console.error('Error loading songs:', error);
-        throw error;
-    }
-}
-
 // Start the game
 async function startGame() {
     try {
-        const gameMode = gameState.gameMode;
-        
-        console.log('Starting game with mode:', gameMode);
-        
-        let selectedDatabase = [];
-        
-        if (gameMode === 'playlist') {
-            const playlistSelect = document.getElementById('playlist-select').value;
-            gameState.selectedPlaylist = playlistSelect;
-            selectedDatabase = songCache.playlists[playlistSelect] || [];
-            console.log(`Selected playlist: ${playlistSelect}, Available songs: ${selectedDatabase.length}`);
-        } else {
-            // Year range mode - fetch songs from API
-            console.log(`Fetching songs for year range: ${gameState.yearStart}-${gameState.yearEnd}`);
-            try {
-                const response = await fetch(`${API_URL}/songs/year-range?start=${gameState.yearStart}&end=${gameState.yearEnd}&status=working`);
-                if (!response.ok) {
-                    throw new Error('Failed to fetch songs by year range');
-                }
-                selectedDatabase = await response.json();
-                songCache.yearRange = selectedDatabase;
-                console.log(`Loaded ${selectedDatabase.length} songs for year range ${gameState.yearStart}-${gameState.yearEnd}`);
-            } catch (error) {
-                console.error('Error fetching songs by year range:', error);
-                alert('Kunne ikke hente sange for det valgte årsinterval. Prøv at genindlæse siden.');
-                return;
+        try {
+            const response = await fetch(`${API_URL}/songs/year-range?start=${gameState.yearStart}&end=${gameState.yearEnd}&status=working`);
+            if (!response.ok) {
+                throw new Error('Failed to fetch songs by year range');
             }
+            songs = await response.json();
+            console.log(`Loaded ${songs.length} songs for year range ${gameState.yearStart}-${gameState.yearEnd}`);
+        } catch (error) {
+            console.error('Error fetching songs by year range:', error);
+            alert('Kunne ikke hente sange for det valgte årsinterval. Prøv at genindlæse siden.');
+            return;
         }
         
-        if (selectedDatabase.length === 0) {
+        if (songs.length === 0) {
             alert('Ingen sange tilgængelige for det valgte interval. Vælg venligst et andet interval.');
             return;
         }
@@ -517,16 +370,7 @@ async function startGame() {
 
 // Get a random song that hasn't been used
 function getRandomSong() {
-    let database = [];
-    
-    // Select the appropriate database based on game mode
-    if (gameState.gameMode === 'playlist') {
-        database = songCache.playlists[gameState.selectedPlaylist] || [];
-    } else {
-        database = songCache.yearRange || [];
-    }
-    
-    const availableSongs = database.filter(song => !gameState.usedSongIds.has(song.video_id));
+    const availableSongs = songs.filter(song => !gameState.usedSongIds.has(song.video_id));
     if (availableSongs.length === 0) {
         alert('Ingen flere sange tilgængelige! Spillet nulstiller sangpuljen.');
         gameState.usedSongIds.clear();
@@ -545,16 +389,12 @@ async function playNextSong() {
         gameState.currentSong = song;
         gameState.usedSongIds.add(song.video_id);
         gameState.phase = 'guess';
-        gameState.selections = {};
+        gameState.selection = null;
         gameState.guess = null;
         gameState.lastResult = null;
         const turn = ++gameState.turn;
         
-        // Update team indicator
-        const team = currentTeam();
-        document.getElementById('modal-team-name').textContent = team.name;
-        document.getElementById('current-team-indicator').style.backgroundColor = team.color;
-        updateScores();
+        showTurn();
         
         // Show guess options BEFORE loading video
         console.log('Showing guess options...');
@@ -601,7 +441,7 @@ async function setSongStatus(videoId, status) {
 }
 
 // Log game play to database
-async function logGamePlay(videoId, teamName, playlist, guessedCorrectly) {
+async function logGamePlay(videoId, playerName, guessedCorrectly) {
     try {
         await fetch(`${API_URL}/game-logs`, {
             method: 'POST',
@@ -610,8 +450,8 @@ async function logGamePlay(videoId, teamName, playlist, guessedCorrectly) {
             },
             body: JSON.stringify({
                 video_id: videoId,
-                team_name: teamName,
-                playlist: playlist,
+                player_name: playerName,
+                year_range: `${gameState.yearStart}-${gameState.yearEnd}`,
                 guessed_correctly: guessedCorrectly,
                 session_id: gameState.sessionId
             })
@@ -647,7 +487,7 @@ function textElement(tag, className, text) {
 
 // Show guess options based on current timeline
 function showGuessOptions() {
-    const timeline = currentTeam().timeline;
+    const timeline = currentPlayer().timeline;
     const positions = guessPositions(timeline);
     const guessOptions = document.getElementById('guess-options');
     
@@ -658,7 +498,7 @@ function showGuessOptions() {
             const btn = document.createElement('button');
             btn.className = 'guess-btn';
             btn.dataset.position = i;
-            btn.append(textElement('span', 'guess-label', positionLabel(timeline, i)), textElement('span', 'guess-names', ''));
+            btn.textContent = positionLabel(timeline, i);
             btn.onclick = () => makeGuess(i);
             guessOptions.appendChild(btn);
         }
@@ -674,7 +514,7 @@ function showGuessOptions() {
         }
     }
     
-    showPhoneGuesses();
+    showPhoneGuess();
     
     // Scroll to center of the options after elements are added
     setTimeout(() => {
@@ -684,41 +524,32 @@ function showGuessOptions() {
     }, 0);
 }
 
-// Show on the main screen where the phones are pointing, and the locked guess
-function showPhoneGuesses() {
-    const timeline = currentTeam().timeline;
-    const names = {};
-    const pointing = [];
-    Object.entries(gameState.selections).forEach(([playerId, position]) => {
-        const player = gameState.players.find(p => p.id === playerId);
-        if (!player) return;
-        (names[position] = names[position] || []).push(player.name);
-        pointing.push(`${player.name}: ${positionLabel(timeline, position)}`);
-    });
+// Show on the main screen where the current player's phone is pointing, and the locked guess
+function showPhoneGuess() {
+    const { guess, selection } = gameState;
+    const player = currentPlayer();
     
     document.querySelectorAll('#guess-options .guess-btn').forEach(btn => {
         const position = Number(btn.dataset.position);
-        btn.querySelector('.guess-names').textContent = (names[position] || []).join(', ');
-        btn.classList.toggle('pointed', Boolean(names[position]));
-        btn.classList.toggle('locked', Boolean(gameState.guess) && gameState.guess.position === position);
+        btn.classList.toggle('pointed', selection === position);
+        btn.classList.toggle('locked', Boolean(guess) && guess.position === position);
         btn.disabled = gameState.phase !== 'guess';
     });
     
-    const { guess } = gameState;
     const status = document.getElementById('phone-guess');
-    status.textContent = guess
-        ? `${guess.playerName ? `${guess.playerName} gætter` : 'Gæt'}: ${guess.label}`
-        : pointing.join('  ·  ');
+    if (guess) status.textContent = `${player.name} gætter: ${guess.label}`;
+    else if (selection !== null) status.textContent = `${player.name} peger på: ${positionLabel(player.timeline, selection)}`;
+    else status.textContent = '';
     status.classList.toggle('hidden', !status.textContent);
     
     const lockedButton = document.querySelector('#guess-options .guess-btn.locked');
     if (lockedButton) lockedButton.scrollIntoView({ block: 'nearest', inline: 'center' });
 }
 
-// Make a guess, either on the main screen or from a player's phone
-function makeGuess(position, player) {
-    const team = currentTeam();
-    const timeline = team.timeline;
+// Make a guess, either on the main screen or from the player's phone
+function makeGuess(position, fromPhone = false) {
+    const player = currentPlayer();
+    const timeline = player.timeline;
     const song = gameState.currentSong;
     
     if (gameState.phase !== 'guess' || !guessPositions(timeline).includes(position)) return;
@@ -730,39 +561,31 @@ function makeGuess(position, player) {
     
     gameState.guess = {
         position,
-        label: positionLabel(timeline, position),
-        playerName: player ? player.name : null
+        label: positionLabel(timeline, position)
     };
-    showPhoneGuesses();
+    showPhoneGuess();
     publishState();
-    
-    // Log the game play
-    const playlistOrYearRange = gameState.gameMode === 'playlist' 
-        ? gameState.selectedPlaylist 
-        : `${gameState.yearStart}-${gameState.yearEnd}`;
     
     // Give everybody a moment to see a guess that came from a phone
     const turn = gameState.turn;
     setTimeout(() => {
         if (turn !== gameState.turn || gameState.phase !== 'locked') return;
-        logGamePlay(song.video_id, team.name, playlistOrYearRange, isCorrect);
+        logGamePlay(song.video_id, player.name, isCorrect);
         window.youtubeAPI.stopVideo();
         showResult(isCorrect, position);
-    }, player ? 1500 : 0);
+    }, fromPhone ? 1500 : 0);
 }
 
 // Show result of guess
 function showResult(isCorrect, position) {
     const song = gameState.currentSong;
-    const team = currentTeam();
+    const player = currentPlayer();
     const resultTitle = document.getElementById('result-title');
     
     resultTitle.textContent = isCorrect ? 'Rigtigt!' : 'Forkert!';
     resultTitle.className = isCorrect ? 'correct' : 'incorrect';
     
-    const { guess } = gameState;
-    document.getElementById('result-guess').textContent =
-        `${guess.playerName ? `${guess.playerName} (${team.name})` : team.name} gættede: ${guess.label}`;
+    document.getElementById('result-guess').textContent = `${player.name} gættede: ${gameState.guess.label}`;
     document.getElementById('reveal-song-title').textContent = song.title;
     document.getElementById('reveal-artist').textContent = song.artist;
     document.getElementById('reveal-year').textContent = song.year;
@@ -773,7 +596,6 @@ function showResult(isCorrect, position) {
     gameState.phase = 'result';
     gameState.lastResult = {
         correct: isCorrect,
-        teamId: team.id,
         title: song.title,
         artist: song.artist,
         year: song.year
@@ -784,11 +606,11 @@ function showResult(isCorrect, position) {
         playSuccessSound();
         launchConfetti();
         
-        team.timeline.splice(position, 0, song);
-        team.score++;
+        player.timeline.splice(position, 0, song);
+        player.score++;
     }
     
-    const won = team.score >= POINTS_TO_WIN;
+    const won = player.score >= POINTS_TO_WIN;
     document.getElementById('continue-game').textContent = won ? 'Se Vinderen' : 'Fortsæt';
     updateScores();
     publishState();
@@ -915,19 +737,18 @@ function continueGame() {
     if (gameState.phase !== 'result') return;
     document.getElementById('result-section').classList.add('hidden');
     
-    if (currentTeam().score >= POINTS_TO_WIN) {
-        showWinner(currentTeam());
+    if (currentPlayer().score >= POINTS_TO_WIN) {
+        showWinner(currentPlayer());
         return;
     }
     
-    // Switch teams
-    gameState.currentTeamIndex = (gameState.currentTeamIndex + 1) % gameState.teams.length;
+    gameState.currentPlayerIndex = (gameState.currentPlayerIndex + 1) % gameState.players.length;
     
-    // Automatically play next song for the next team
+    // Automatically play next song for the next player
     playNextSong();
 }
 
-// Buttons for reporting a wrong video ask for a second press, to avoid accidents
+// The button for reporting a wrong video asks for a second press, to avoid accidents
 function setupWrongVideoButton(button) {
     const label = button.textContent;
     let armedTurn = null;
@@ -955,22 +776,18 @@ function setupWrongVideoButton(button) {
 }
 
 // The video does not match the song: take it out of the game, cancel this round
-// and give the same team another song
+// and give the same player another song
 async function reportWrongVideo() {
-    if (gameState.phase !== 'guess' && gameState.phase !== 'result') return;
+    if (gameState.phase !== 'result') return;
     const song = gameState.currentSong;
-    const team = currentTeam();
+    const player = currentPlayer();
     
-    if (gameState.phase === 'result' && gameState.lastResult.correct) {
-        team.timeline.splice(team.timeline.indexOf(song), 1);
-        team.score--;
+    if (gameState.lastResult.correct) {
+        player.timeline.splice(player.timeline.indexOf(song), 1);
+        player.score--;
     }
     
-    const isOther = other => other.video_id !== song.video_id;
-    songCache.yearRange = songCache.yearRange.filter(isOther);
-    Object.keys(songCache.playlists).forEach(name => {
-        songCache.playlists[name] = songCache.playlists[name].filter(isOther);
-    });
+    songs = songs.filter(other => other.video_id !== song.video_id);
     
     document.getElementById('result-section').classList.add('hidden');
     playNextSong();
@@ -989,16 +806,23 @@ function showNotice(text) {
     showNotice.timer = setTimeout(() => notice.classList.add('hidden'), 4000);
 }
 
+// Show in the header whose turn it is, and the scores
+function showTurn() {
+    const player = currentPlayer();
+    document.getElementById('turn-player-name').textContent = player.name;
+    document.getElementById('turn-header').style.backgroundColor = player.color;
+    updateScores();
+}
+
 // Update scores
 function updateScores() {
-    document.getElementById('scoreboard').replaceChildren(...gameState.teams.map(team => {
+    document.getElementById('scoreboard').replaceChildren(...gameState.players.map(player => {
         const item = textElement('div', 'score-item', '');
-        item.style.setProperty('--team-color', team.color);
-        item.classList.toggle('active', team === currentTeam());
-        item.append(
-            textElement('span', 'score-name', team.name),
-            textElement('span', 'score-points', `${team.score}/${POINTS_TO_WIN}`)
-        );
+        item.style.setProperty('--player-color', player.color);
+        item.classList.toggle('active', player === currentPlayer());
+        const points = textElement('span', 'score-points', player.score);
+        points.append(textElement('span', 'score-goal', `/${POINTS_TO_WIN}`));
+        item.append(textElement('span', 'score-name', player.name), points);
         return item;
     }));
 }
@@ -1011,27 +835,27 @@ function showWinner(winner) {
     document.getElementById('winner-screen').classList.add('active');
     document.getElementById('winner-name').textContent = winner.name;
     
-    const ranking = [...gameState.teams].sort((a, b) => b.score - a.score);
-    document.getElementById('final-scores').replaceChildren(...ranking.map(team => {
+    const ranking = [...gameState.players].sort((a, b) => b.score - a.score);
+    document.getElementById('final-scores').replaceChildren(...ranking.map(player => {
         const item = textElement('div', 'final-score', '');
-        item.append(textElement('h4', '', team.name), textElement('p', '', `Point: ${team.score}`));
+        item.append(textElement('h4', '', player.name), textElement('p', '', `Point: ${player.score}`));
         return item;
     }));
     publishState();
 }
 
-// Reset game. Teams and players stay, so the same people can play again.
+// Reset game. The players stay, so the same people can play again.
 function resetGame() {
     gameState.phase = 'lobby';
-    gameState.currentTeamIndex = 0;
-    gameState.teams.forEach(team => {
-        team.score = 0;
-        team.timeline = [];
+    gameState.currentPlayerIndex = 0;
+    gameState.players.forEach(player => {
+        player.score = 0;
+        player.timeline = [];
     });
     gameState.currentSong = null;
     gameState.guess = null;
     gameState.lastResult = null;
-    gameState.selections = {};
+    gameState.selection = null;
     gameState.usedSongIds.clear();
     
     window.youtubeAPI.stopVideo();
@@ -1039,139 +863,143 @@ function resetGame() {
     document.getElementById('winner-screen').classList.remove('active');
     document.getElementById('setup-screen').classList.add('active');
     
-    renderTeams();
+    renderPlayers();
     publishState();
 }
 
 // ============================================
-// TEAMS AND PLAYERS
+// PLAYERS
 // ============================================
 
-function currentTeam() {
-    return gameState.teams[gameState.currentTeamIndex];
+function currentPlayer() {
+    return gameState.players[gameState.currentPlayerIndex];
 }
 
-// Untouched teams have a default name and are taken over by the first phone
-// that creates its own team
-function addTeam(name, untouched = false) {
-    const { teams } = gameState;
-    if (teams.length >= MAX_TEAMS) return null;
+// Whether a phone may take over this player
+function isFree(player) {
+    return !player.phoneId || !gameState.onlinePhones.has(player.phoneId);
+}
+
+// Untouched players still have their default name. Before the game starts, a new
+// phone takes one of them over instead of adding yet another player.
+function untouchedPlayer() {
+    if (gameState.phase !== 'lobby') return undefined;
+    return gameState.players.find(player => player.untouched && !player.phoneId);
+}
+
+function uniqueName(name, self) {
+    const taken = wanted => gameState.players.some(player =>
+        player !== self && player.name.toLowerCase() === wanted.toLowerCase());
+    let unique = name;
+    for (let n = 2; taken(unique); n++) unique = `${name.slice(0, 17)} ${n}`;
+    return unique;
+}
+
+function addPlayer(name, untouched = false) {
+    const { players } = gameState;
+    if (players.length >= MAX_PLAYERS) return null;
     
     let number = 1;
-    while (teams.some(team => team.name === `Hold ${number}`)) number++;
-    const team = {
-        id: Math.max(0, ...teams.map(t => t.id)) + 1,
-        name: name || `Hold ${number}`,
-        color: TEAM_COLORS.find(color => !teams.some(t => t.color === color)),
+    while (players.some(player => player.name === `Spiller ${number}`)) number++;
+    const player = {
+        id: Math.max(0, ...players.map(p => p.id)) + 1,
+        name: name || `Spiller ${number}`,
+        color: PLAYER_COLORS.find(color => !players.some(p => p.color === color)),
         score: 0,
         timeline: [],
-        untouched
+        untouched,
+        phoneId: null
     };
-    teams.push(team);
-    renderTeams();
+    players.push(player);
+    renderPlayers();
     publishState();
-    return team;
+    return player;
 }
 
-function removeTeam(team) {
-    gameState.teams = gameState.teams.filter(t => t !== team);
-    gameState.players.forEach(player => {
-        if (player.teamId === team.id) player.teamId = null;
-    });
-    renderTeams();
+function removePlayer(player) {
+    gameState.players = gameState.players.filter(p => p !== player);
+    if (player.phoneId) gameState.turnedAway[player.phoneId] = 'removed';
+    renderPlayers();
     publishState();
 }
 
-// Draw the team list on the setup screen and the player lists in the join panes
-function renderTeams() {
-    const { teams } = gameState;
-    const list = document.getElementById('team-list');
+// Draw the players on the setup screen, and those with a phone in the join panes
+function renderPlayers() {
+    const { players, onlinePhones } = gameState;
+    const list = document.getElementById('player-list');
     
     // Keep existing rows, so a name being typed is not lost when a phone joins
-    const rows = new Map([...list.children].map(row => [Number(row.dataset.teamId), row]));
-    teams.forEach(team => {
-        let row = rows.get(team.id);
-        rows.delete(team.id);
+    const rows = new Map([...list.children].map(row => [Number(row.dataset.playerId), row]));
+    players.forEach(player => {
+        let row = rows.get(player.id);
+        rows.delete(player.id);
         if (!row) {
-            row = textElement('div', 'team-row', '');
-            row.dataset.teamId = team.id;
+            row = textElement('div', 'player-row', '');
+            row.dataset.playerId = player.id;
             const input = document.createElement('input');
             input.type = 'text';
             input.maxLength = 20;
-            input.setAttribute('aria-label', 'Holdnavn');
+            input.setAttribute('aria-label', 'Spillerens navn');
             input.addEventListener('input', () => {
-                team.name = input.value.trim() || `Hold ${team.id}`;
-                team.untouched = false;
+                player.name = input.value.trim() || `Spiller ${player.id}`;
+                player.untouched = false;
                 renderPlayers();
                 publishState();
             });
-            const remove = textElement('button', 'team-remove', '×');
+            const remove = textElement('button', 'player-remove', '×');
             remove.type = 'button';
-            remove.setAttribute('aria-label', 'Fjern hold');
-            remove.addEventListener('click', () => removeTeam(team));
-            row.append(textElement('span', 'team-color', ''), input, remove);
+            remove.setAttribute('aria-label', 'Fjern spiller');
+            remove.addEventListener('click', () => removePlayer(player));
+            row.append(textElement('span', 'player-color', ''), input, remove);
             list.appendChild(row);
         }
-        row.querySelector('.team-color').style.backgroundColor = team.color;
+        row.querySelector('.player-color').style.backgroundColor = player.color;
         const input = row.querySelector('input');
-        if (document.activeElement !== input) input.value = team.name;
-        row.querySelector('.team-remove').disabled = teams.length === 1;
+        const typed = input.value.trim();
+        const isCleared = !typed && document.activeElement === input;
+        if (typed !== player.name && !isCleared) input.value = player.name;
+        row.querySelector('.player-remove').disabled = players.length === 1;
     });
     rows.forEach(row => row.remove());
-    document.getElementById('add-team').disabled = teams.length >= MAX_TEAMS;
-    renderPlayers();
-}
-
-function renderPlayers() {
-    const { teams, players, onlinePlayers } = gameState;
-    document.querySelectorAll('.joined-players').forEach(list => {
-        list.replaceChildren(...players.map(player => {
-            const team = teams.find(t => t.id === player.teamId);
-            const item = textElement('li', onlinePlayers.has(player.id) ? '' : 'offline',
-                `${player.name} – ${team ? team.name : 'vælger hold'}`);
-            item.style.setProperty('--team-color', team ? team.color : '#666666');
+    document.getElementById('add-player').disabled = players.length >= MAX_PLAYERS;
+    
+    document.querySelectorAll('.joined-players').forEach(joined => {
+        joined.replaceChildren(...players.filter(player => player.phoneId).map(player => {
+            const item = textElement('li', onlinePhones.has(player.phoneId) ? '' : 'offline', player.name);
+            item.style.setProperty('--player-color', player.color);
             return item;
         }));
     });
 }
 
-// A phone joins, rejoins or changes team
-function joinPlayer(action) {
-    const { teams, players } = gameState;
-    const sameName = team => team.name.toLowerCase() === action.teamName.toLowerCase();
+// A phone joins, reconnects or changes name
+function joinPlayer({ playerId: phoneId, name, takeOver, replaces }) {
+    const { players, turnedAway } = gameState;
     
-    let team = teams.find(t => t.id === action.teamId && (!action.teamName || sameName(t)));
-    if (!team && action.teamName) {
-        team = teams.find(sameName);
-        if (!team && gameState.phase === 'lobby') {
-            team = teams.find(t => t.untouched && !players.some(p => p.teamId === t.id));
-            if (team) {
-                team.name = action.teamName;
-                team.untouched = false;
-            } else {
-                team = addTeam(action.teamName);
-            }
-        }
-    }
-    
-    let player = players.find(p => p.id === action.playerId);
-    if (!player) {
+    const own = players.find(p => p.phoneId === phoneId) ||
         // A phone that lost its connection for good comes back with a new id
-        player = players.find(p => p.id === action.replaces && !gameState.onlinePlayers.has(p.id));
-        if (player) {
-            delete gameState.selections[player.id];
-            player.id = action.playerId;
-        } else {
-            player = { id: action.playerId };
-            players.push(player);
-        }
-    }
-    player.name = action.name;
-    player.teamId = team ? team.id : null;
-    delete gameState.selections[player.id];
+        players.find(p => p.phoneId && p.phoneId === replaces && isFree(p));
+    const chosen = own ? null : players.find(p => p.id === takeOver && isFree(p));
+    const player = own || chosen ||
+        players.find(p => !p.phoneId && p.name.toLowerCase() === name.toLowerCase()) ||
+        untouchedPlayer() ||
+        addPlayer(name);
     
-    renderTeams();
-    if (gameState.phase !== 'lobby' && gameState.phase !== 'winner') showPhoneGuesses();
+    if (player) {
+        if (chosen && chosen.phoneId) turnedAway[chosen.phoneId] = 'removed';
+        delete turnedAway[phoneId];
+        player.phoneId = phoneId;
+        player.untouched = false;
+        if (!chosen) player.name = uniqueName(name, player);
+    } else {
+        turnedAway[phoneId] = 'full';
+    }
+    
+    renderPlayers();
+    if (gameState.phase !== 'lobby' && gameState.phase !== 'winner') {
+        showTurn();
+        showPhoneGuess();
+    }
     publishState();
 }
 
@@ -1181,19 +1009,17 @@ function handlePlayerAction(action) {
         return;
     }
     
-    // Only the team whose turn it is can act, and only on the song playing now
-    const player = gameState.players.find(p => p.id === action.playerId);
-    if (!player || action.turn !== gameState.turn) return;
-    if (gameState.phase === 'lobby' || player.teamId !== currentTeam().id) return;
+    // Only the player whose turn it is can act, and only on the song playing now
+    if (gameState.phase === 'lobby' || action.turn !== gameState.turn) return;
+    if (action.playerId !== currentPlayer().phoneId) return;
     
     if (action.type === 'next') {
         continueGame();
     } else if (action.type === 'guess') {
-        makeGuess(action.position, player);
-    } else if (gameState.phase === 'guess' && guessPositions(currentTeam().timeline).includes(action.position)) {
-        gameState.selections[player.id] = action.position;
-        showPhoneGuesses();
-        publishState();
+        makeGuess(action.position, true);
+    } else if (gameState.phase === 'guess' && guessPositions(currentPlayer().timeline).includes(action.position)) {
+        gameState.selection = action.position;
+        showPhoneGuess();
     }
 }
 
@@ -1210,8 +1036,9 @@ function startRoom() {
         },
         onAction: handlePlayerAction,
         onPresence(ids) {
-            gameState.onlinePlayers = new Set(ids);
+            gameState.onlinePhones = new Set(ids);
             renderPlayers();
+            publishState();
         }
     });
 }
@@ -1223,14 +1050,18 @@ function publishState() {
         phase: gameState.phase,
         turn: gameState.turn,
         pointsToWin: POINTS_TO_WIN,
-        canCreateTeam: gameState.phase === 'lobby',
-        currentTeamId: inTurn || gameState.phase === 'winner' ? currentTeam().id : null,
-        teams: gameState.teams.map(({ id, name, color, score, timeline }) => ({
-            id, name, color, score,
-            timeline: timeline.map(({ year, title, artist }) => ({ year, title, artist }))
+        canAddPlayer: Boolean(untouchedPlayer()) || gameState.players.length < MAX_PLAYERS,
+        currentPlayerId: inTurn || gameState.phase === 'winner' ? currentPlayer().id : null,
+        players: gameState.players.map(player => ({
+            id: player.id,
+            name: player.name,
+            color: player.color,
+            score: player.score,
+            timeline: player.timeline.map(({ year, title, artist }) => ({ year, title, artist })),
+            phoneId: player.phoneId,
+            free: isFree(player) && !(gameState.phase === 'lobby' && player.untouched)
         })),
-        players: gameState.players,
-        selections: gameState.selections,
+        turnedAway: gameState.turnedAway,
         guess: gameState.guess,
         result: gameState.lastResult
     });

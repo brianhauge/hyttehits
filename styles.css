@@ -104,99 +104,10 @@ body {
     font-style: italic;
 }
 
-#team-setup h3 {
+#game-setup h3 {
     color: #198754;
     margin: 30px 0 20px 0;
     font-size: 1.3rem;
-}
-
-.team-input {
-    margin-bottom: 20px;
-}
-
-.team-input label {
-    display: block;
-    margin-bottom: 8px;
-    font-weight: bold;
-    color: #cccccc;
-}
-
-.team-input input {
-    width: 100%;
-    padding: 12px;
-    border: 2px solid #333333;
-    border-radius: 8px;
-    font-size: 1rem;
-    transition: border-color 0.3s;
-    background: #111111;
-    color: #ffffff;
-}
-
-.team-input input:focus {
-    outline: none;
-    border-color: #198754;
-}
-
-.team-input select {
-    width: 100%;
-    padding: 12px;
-    border: 2px solid #333333;
-    border-radius: 8px;
-    font-size: 1rem;
-    transition: border-color 0.3s;
-    background: #111111;
-    color: #ffffff;
-    cursor: pointer;
-}
-
-.team-input select:focus {
-    outline: none;
-    border-color: #198754;
-}
-
-.team-input select option {
-    background: #111111;
-    color: #ffffff;
-}
-
-/* Mode Selector */
-.mode-selector {
-    display: flex;
-    gap: 10px;
-    margin-bottom: 20px;
-    justify-content: center;
-}
-
-.mode-option {
-    flex: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 12px;
-    background: #111111;
-    border: 2px solid #333333;
-    border-radius: 8px;
-    cursor: pointer;
-    transition: all 0.3s;
-}
-
-.mode-option:has(input:checked) {
-    background: #198754;
-    border-color: #198754;
-}
-
-.mode-option input[type="radio"] {
-    display: none;
-}
-
-.mode-option span {
-    font-weight: bold;
-    font-size: 1rem;
-    color: #ffffff;
-}
-
-.mode-content {
-    margin-bottom: 20px;
 }
 
 /* Year Slider Styling */
@@ -346,8 +257,8 @@ body {
     cursor: not-allowed;
 }
 
-/* Current Team Indicator (Header) */
-.current-team-indicator {
+/* Header: whose turn it is, and the scores */
+.turn-header {
     text-align: center;
     padding: 12px 30px;
     width: 100%;
@@ -363,14 +274,14 @@ body {
     gap: 20px;
 }
 
-.team-indicator-content {
+.turn-name {
     font-size: 1.5rem;
     font-weight: bold;
     color: white;
     flex: 1;
 }
 
-.team-indicator-content #modal-team-name {
+.turn-name #turn-player-name {
     font-size: 1.8rem;
 }
 
@@ -388,7 +299,6 @@ body {
     background: rgba(0, 0, 0, 0.6);
 }
 
-.header-btn.armed,
 .btn-link.armed {
     background: #dc3545;
     border-color: #dc3545;
@@ -405,7 +315,7 @@ body {
 
 .score-item {
     background: #02020a;
-    border-left: 6px solid var(--team-color);
+    border-left: 6px solid var(--player-color);
     border-radius: 6px;
     display: flex;
     gap: 10px;
@@ -549,14 +459,6 @@ body {
     color: #02020a;
 }
 
-.guess-names {
-    display: block;
-    font-size: 0.85rem;
-    max-width: 200px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
 .guess-year-card {
     background: linear-gradient(135deg, #198754 0%, #764ba2 100%);
     color: white;
@@ -586,21 +488,21 @@ body {
     font-style: italic;
 }
 
-/* Teams on the setup screen */
-.team-row {
+/* Players on the setup screen */
+.player-row {
     align-items: center;
     display: flex;
     gap: 10px;
     margin-bottom: 12px;
 }
 
-.team-color {
+.player-color {
     border-radius: 4px;
     flex: 0 0 14px;
     height: 40px;
 }
 
-.team-row input {
+.player-row input {
     background: #111111;
     border: 2px solid #333333;
     border-radius: 8px;
@@ -611,12 +513,12 @@ body {
     padding: 12px;
 }
 
-.team-row input:focus {
+.player-row input:focus {
     border-color: #198754;
     outline: none;
 }
 
-.team-remove {
+.player-remove {
     background: none;
     border: none;
     color: #cccccc;
@@ -626,11 +528,11 @@ body {
     width: 44px;
 }
 
-.team-remove:disabled {
+.player-remove:disabled {
     opacity: 0.3;
 }
 
-#add-team {
+#add-player {
     display: block;
     font-size: 1rem;
     margin-bottom: 25px;
@@ -713,7 +615,7 @@ body {
 
 .joined-players li {
     background: #1a1a24;
-    border-left: 5px solid var(--team-color);
+    border-left: 5px solid var(--player-color);
     border-radius: 6px;
     padding: 6px 10px;
 }
@@ -899,15 +801,9 @@ body {
         font-size: 1rem;
     }
     
-    #team-setup h3 {
+    #game-setup h3 {
         font-size: 1.1rem;
         margin: 20px 0 15px 0;
-    }
-    
-    .team-input input,
-    .team-input select {
-        padding: 10px;
-        font-size: 0.9rem;
     }
     
     .btn {
@@ -916,7 +812,7 @@ body {
     }
     
     /* Game Screen Mobile */
-    .current-team-indicator {
+    .turn-header {
         padding: 10px 15px;
     }
     
@@ -937,11 +833,11 @@ body {
         font-size: 0.8rem;
     }
     
-    .team-indicator-content {
+    .turn-name {
         font-size: 1rem;
     }
     
-    .team-indicator-content #modal-team-name {
+    .turn-name #turn-player-name {
         font-size: 1.2rem;
     }
     
@@ -1062,11 +958,11 @@ body {
     
 
 
-    .team-indicator-content {
+    .turn-name {
         font-size: 0.9rem;
     }
     
-    .team-indicator-content #modal-team-name {
+    .turn-name #turn-player-name {
         font-size: 1.1rem;
     }
     

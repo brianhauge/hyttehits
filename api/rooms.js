@@ -170,14 +170,13 @@ router.get('/:code/events', requirePlayer, (req, res) => {
 
 router.post('/:code/actions', requirePlayer, (req, res) => {
   const { room, player } = req;
-  const { type, turn, position, name, teamId, teamName, replaces } = req.body.action || {};
+  const { type, turn, position, name, takeOver, replaces } = req.body.action || {};
   if (!ACTION_TYPES.includes(type)) return res.status(400).json({ error: 'Invalid action' });
 
   const action = { seq: ++room.seq, type, playerId: player.id };
   if (type === 'join') {
     action.name = String(name || '').trim().slice(0, 20);
-    action.teamId = Number.isInteger(teamId) ? teamId : null;
-    action.teamName = String(teamName || '').trim().slice(0, 20);
+    action.takeOver = Number.isInteger(takeOver) ? takeOver : null;
     action.replaces = ID_PATTERN.test(replaces) ? replaces : null;
     if (!action.name) return res.status(400).json({ error: 'Name required' });
   } else {

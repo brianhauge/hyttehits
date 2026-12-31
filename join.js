@@ -4,12 +4,13 @@ const $ = id => document.getElementById(id);
 const REJOIN_MS = 4000;
 
 let code = (new URLSearchParams(location.search).get('c') || '').toUpperCase();
-let session = null; // { playerId, token, name, teamId, teamName }
+let session = null; // { playerId, token, name, replaces }. playerId is the server's id for this phone.
 let state = null;
 let stream = null;
 let selected = null; // { turn, position } picked on this phone
 let sentTurn = null; // Turn for which this phone has locked a guess or pressed next
 let choosing = false; // The join form is open
+let joinedWhenOpened = false; // It was opened to change name, not to join
 let lastJoin = 0;
 
 const storageKey = () => `hyttehits_player_${code}`;
@@ -45,12 +46,7 @@ function saveSession() {
 }
 
 function me() {
-    return state && session && state.players.find(player => player.id === session.playerId);
-}
-
-function myTeam() {
-    const player = me();
-    return player && state.teams.find(team => team.id === player.teamId);
+    return state && session && state.players.find(player => player.phoneId === session.playerId);
 }
 
 // ---------- Joining ----------
@@ -88,67 +84,63 @@ async function openRoom() {
 
 function openJoinForm() {
     choosing = true;
+    joinedWhenOpened = Boolean(me());
     show('join-view');
     $('name-input').value = session ? session.name : localStorage.getItem('hyttehits_player_name') || '';
-    $('team-input').value = '';
-    drawTeamOptions();
+    drawPlayerOptions();
 }
 
-function teamOption(value, label, detail, color) {
-    const option = element('label', 'team-option', '');
-    option.style.setProperty('--team-color', color);
+function playerOption(value, label, color) {
+    const option = element('label', 'player-option', '');
+    option.style.setProperty('--player-color', color);
     const radio = document.createElement('input');
     radio.type = 'radio';
-    radio.name = 'team';
+    radio.name = 'player';
     radio.value = value;
-    radio.required = true;
-    option.append(radio, element('span', '', label), element('small', '', detail));
+    option.append(radio, element('span', '', label));
     return option;
 }
 
-function drawTeamOptions() {
-    const checked = document.querySelector('input[name="team"]:checked');
-    const current = myTeam();
-    const wanted = checked ? checked.value : current ? String(current.id) : null;
-    const options = (state ? state.teams : []).map(team => teamOption(
-        String(team.id),
-        team.name,
-        state.players.filter(player => player.teamId === team.id).map(player => player.name).join(', '),
-        team.color
-    ));
-    if (!state || state.canCreateTeam) options.push(teamOption('new', 'Nyt hold', '', '#ffffff'));
-    $('team-options').replaceChildren(...options);
-    options.forEach(option => {
-        const radio = option.querySelector('input');
-        radio.checked = radio.value === wanted;
-    });
-    toggleNewTeamField();
+const chosenOption = () => document.querySelector('input[name="player"]:checked');
+
+// Players without a phone can be taken over, e.g. if they were added on the main screen
+function drawPlayerOptions() {
+    const free = state && !me() ? state.players.filter(player => player.free) : [];
+    const wanted = chosenOption() ? chosenOption().value : 'new';
+    const options = free.map(player => playerOption(String(player.id), player.name, player.color));
+    if (!state || state.canAddPlayer) options.unshift(playerOption('new', 'Ny spiller', '#ffffff'));
+    $('player-options').replaceChildren(...options);
+    $('player-choice').hidden = free.length === 0;
+    const radios = options.map(option => option.querySelector('input'));
+    const selectedRadio = radios.find(radio => radio.value === wanted) || radios[0];
+    if (selectedRadio) selectedRadio.checked = true;
+    toggleNameField();
 }
 
-function toggleNewTeamField() {
-    const checked = document.querySelector('input[name="team"]:checked');
-    $('new-team-field').hidden = !checked || checked.value !== 'new';
+function toggleNameField() {
+    const isNew = !chosenOption() || chosenOption().value === 'new';
+    $('name-field').hidden = !isNew;
+    $('name-input').required = isNew;
 }
 
 async function submitJoin(event) {
     event.preventDefault();
-    const name = $('name-input').value.trim();
-    const choice = document.querySelector('input[name="team"]:checked');
-    if (!name || !choice) return;
-    const team = state && state.teams.find(t => String(t.id) === choice.value);
+    const choice = chosenOption();
+    const taken = state && choice && state.players.find(player => String(player.id) === choice.value);
+    const name = taken ? taken.name : $('name-input').value.trim();
+    if (!name) return;
     const button = event.target.querySelector('button');
     button.disabled = true;
     $('message').textContent = '';
     try {
         session = {
             ...(session || await api('/players', {})),
-            name,
-            teamId: team ? team.id : null,
-            teamName: team ? team.name : $('team-input').value.trim() || name
+            name
         };
         saveSession();
-        localStorage.setItem('hyttehits_player_name', name);
-        await sendJoin();
+        if (!taken) localStorage.setItem('hyttehits_player_name', name);
+        if (state) delete state.turnedAway[session.playerId];
+        await sendJoin(taken ? taken.id : null);
         choosing = false;
         connect();
         render();
@@ -162,9 +154,9 @@ async function submitJoin(event) {
     }
 }
 
-function sendJoin() {
+function sendJoin(takeOver = null) {
     lastJoin = Date.now();
-    return sendAction({ type: 'join', name: session.name, teamId: session.teamId, teamName: session.teamName, replaces: session.replaces });
+    return sendAction({ type: 'join', name: session.name, takeOver, replaces: session.replaces });
 }
 
 // ---------- Connection ----------
@@ -176,7 +168,8 @@ function connect() {
     source.addEventListener('state', event => {
         state = JSON.parse(event.data);
         $('message').textContent = '';
-        rememberTeam();
+        if (choosing && !joinedWhenOpened && me()) choosing = false;
+        rememberName();
         rejoinIfForgotten();
         render();
     });
@@ -187,7 +180,7 @@ function connect() {
 }
 
 // The server no longer knows us, e.g. after a restart. Get a new identity and
-// join again with the same name and team.
+// join again with the same name.
 async function renewSession() {
     try {
         const identity = await api('/players', {});
@@ -203,17 +196,16 @@ async function renewSession() {
     }
 }
 
-function rememberTeam() {
-    const team = myTeam();
-    if (!team || (team.id === session.teamId && team.name === session.teamName)) return;
-    session.teamId = team.id;
-    session.teamName = team.name;
+// The name can be changed on the main screen
+function rememberName() {
+    if (!me() || me().name === session.name) return;
+    session.name = me().name;
     saveSession();
 }
 
 // The main screen was reloaded and has forgotten its players
 function rejoinIfForgotten() {
-    if (me() || choosing || Date.now() - lastJoin < REJOIN_MS) return;
+    if (me() || choosing || state.turnedAway[session.playerId] || Date.now() - lastJoin < REJOIN_MS) return;
     sendJoin().catch(() => {});
 }
 
@@ -229,47 +221,47 @@ function positionLabel(timeline, position) {
 function render() {
     if (!state || !session) return;
     if (choosing) {
-        drawTeamOptions();
+        drawPlayerOptions();
         return;
     }
     const player = me();
+    const reason = state.turnedAway[session.playerId];
+    if (!player && reason) {
+        openJoinForm();
+        $('message').textContent = reason === 'full'
+            ? 'Der er ikke plads til flere spillere.'
+            : 'Du er ikke længere med i spillet. Du kan deltage igen her.';
+        return;
+    }
     if (!player) {
         show('game-view');
         $('status').textContent = 'Venter på storskærmen...';
         return;
     }
-    const team = myTeam();
-    if (!team) {
-        openJoinForm();
-        $('message').textContent = 'Vælg et hold for at spille med.';
-        return;
-    }
     show('game-view');
 
-    const myTurn = state.currentTeamId === team.id;
+    const myTurn = state.currentPlayerId === player.id;
     const canGuess = myTurn && state.phase === 'guess';
     if (!selected || selected.turn !== state.turn) selected = null;
 
-    $('team-header').style.setProperty('--team-color', team.color);
-    $('my-team').textContent = team.name;
+    $('player-header').style.setProperty('--player-color', player.color);
     $('my-name').textContent = player.name;
-    $('my-score').textContent = `${team.score}/${state.pointsToWin}`;
-    $('status').textContent = statusText(team, myTurn);
+    $('my-score').textContent = `${player.score}/${state.pointsToWin}`;
+    $('status').textContent = statusText(myTurn);
     drawResult();
-    drawTimeline(team, canGuess);
+    drawTimeline(player.timeline, canGuess);
     drawScores();
-    drawActionBar(team, myTurn, canGuess);
+    drawActionBar(player.timeline, myTurn, canGuess);
 }
 
-function statusText(team, myTurn) {
-    const current = state.teams.find(t => t.id === state.currentTeamId);
-    const guesser = state.guess && (state.guess.playerName || (current && current.name));
+function statusText(myTurn) {
+    const current = state.players.find(player => player.id === state.currentPlayerId);
     switch (state.phase) {
         case 'lobby': return 'Du er med! Venter på at spillet starter...';
-        case 'guess': return myTurn ? 'Jeres tur! Hvor hører sangen til?' : `${current.name} gætter...`;
-        case 'locked': return `${guesser} gættede: ${state.guess.label}`;
-        case 'result': return `${guesser} gættede: ${state.guess.label}`;
-        case 'winner': return myTurn ? 'I vandt! Tillykke!' : `${current.name} vandt!`;
+        case 'guess': return myTurn ? 'Din tur! Hvor hører sangen til?' : `${current.name} gætter...`;
+        case 'locked':
+        case 'result': return `${myTurn ? 'Du' : current.name} gættede: ${state.guess.label}`;
+        case 'winner': return myTurn ? 'Du vandt! Tillykke!' : `${current.name} vandt!`;
         default: return '';
     }
 }
@@ -283,8 +275,7 @@ function drawResult() {
     $('result-song').textContent = `${result.title} – ${result.artist} (${result.year})`;
 }
 
-function drawTimeline(team, canGuess) {
-    const { timeline } = team;
+function drawTimeline(timeline, canGuess) {
     const nodes = [];
     for (let i = 0; i <= timeline.length; i++) {
         const sameYear = i > 0 && i < timeline.length && timeline[i - 1].year === timeline[i].year;
@@ -306,10 +297,6 @@ function gapButton(timeline, position) {
     const button = element('button', isSelected ? 'gap selected' : 'gap', positionLabel(timeline, position));
     button.type = 'button';
     button.setAttribute('aria-pressed', String(Boolean(isSelected)));
-    const teammates = state.players
-        .filter(player => player.id !== session.playerId && state.selections[player.id] === position)
-        .map(player => player.name);
-    if (teammates.length) button.append(element('small', '', teammates.join(', ')));
     button.onclick = () => {
         selected = { turn: state.turn, position };
         render();
@@ -319,21 +306,21 @@ function gapButton(timeline, position) {
 }
 
 function drawScores() {
-    const ranking = [...state.teams].sort((a, b) => b.score - a.score);
-    $('scores').replaceChildren(...ranking.map(team => {
-        const item = element('li', team.id === state.currentTeamId ? 'active' : '', '');
-        item.style.setProperty('--team-color', team.color);
-        item.append(element('span', '', team.name), element('span', '', team.score));
+    const ranking = [...state.players].sort((a, b) => b.score - a.score);
+    $('scores').replaceChildren(...ranking.map(player => {
+        const item = element('li', player.id === state.currentPlayerId ? 'active' : '', '');
+        item.style.setProperty('--player-color', player.color);
+        item.append(element('span', '', player.name), element('span', '', player.score));
         return item;
     }));
 }
 
-function drawActionBar(team, myTurn, canGuess) {
+function drawActionBar(timeline, myTurn, canGuess) {
     const button = $('action-button');
     const canContinue = myTurn && state.phase === 'result';
     $('action-bar').hidden = !canGuess && !canContinue;
     if (canGuess) {
-        button.textContent = selected ? `Lås svar: ${positionLabel(team.timeline, selected.position)}` : 'Vælg en plads på tidslinjen';
+        button.textContent = selected ? `Lås svar: ${positionLabel(timeline, selected.position)}` : 'Vælg en plads på tidslinjen';
         button.disabled = !selected || sentTurn === `guess-${state.turn}`;
         button.onclick = () => submit('guess', { position: selected.position });
     } else if (canContinue) {
@@ -363,6 +350,6 @@ $('code-form').addEventListener('submit', event => {
     openRoom();
 });
 $('join-form').addEventListener('submit', submitJoin);
-$('team-options').addEventListener('change', toggleNewTeamField);
-$('change-team').addEventListener('click', openJoinForm);
+$('player-options').addEventListener('change', toggleNameField);
+$('change-name').addEventListener('click', openJoinForm);
 openRoom();

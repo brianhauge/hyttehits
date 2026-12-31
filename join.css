@@ -93,10 +93,10 @@ form .primary {
     text-decoration: underline;
 }
 
-.team-option {
+.player-option {
     align-items: center;
     background: #02020a;
-    border-left: 8px solid var(--team-color);
+    border-left: 8px solid var(--player-color);
     border-radius: 8px;
     display: flex;
     font-weight: normal;
@@ -105,29 +105,18 @@ form .primary {
     padding: 14px;
 }
 
-.team-option:has(input:checked) {
+.player-option:has(input:checked) {
     outline: 3px solid #ffffff;
 }
 
-.team-option small {
-    color: #c5cbd8;
-    margin-left: auto;
-    text-align: right;
-}
-
-#team-header {
+#player-header {
     align-items: center;
-    background: var(--team-color);
+    background: var(--player-color);
     border-radius: 10px;
     display: flex;
     font-size: 1.2rem;
     justify-content: space-between;
     padding: 14px 16px;
-}
-
-#my-name {
-    display: block;
-    font-size: 0.9rem;
 }
 
 #status {
@@ -194,11 +183,6 @@ form .primary {
     color: #02020a;
 }
 
-.gap small {
-    display: block;
-    font-weight: normal;
-}
-
 .empty {
     color: #c5cbd8;
 }
@@ -209,7 +193,7 @@ form .primary {
 }
 
 #scores li {
-    border-left: 6px solid var(--team-color);
+    border-left: 6px solid var(--player-color);
     display: flex;
     justify-content: space-between;
     margin-bottom: 6px;

@@ -1,15 +1,15 @@
 # Hytte Hits - Music Party Game
 
-A web-based implementation of the Hytte Hits music party game with YouTube integration. Two teams compete to guess when songs were released by placing them in chronological order on their timeline.
+A web-based implementation of the Hytte Hits music party game with YouTube integration. Players compete to guess when songs were released by placing them in chronological order on their timeline.
 
 ## Features
 
-- 1-12 teams or players
+- 1-12 players
 - **Play along on your phone**: scan the QR code on the main screen, see your timeline and place guesses
 - Report a wrong video during the game
 - YouTube integration for playing real music
-- PostgreSQL database with 1120 songs from Modern (2016-2026) and Classic (1954-2015) playlists
-- **Dynamic playlist system** - playlists are loaded from the database and can be managed through the admin panel
+- PostgreSQL database with 1120 songs from 1954-2026
+- Choose the range of years to play with
 - Automatic song status tracking (working/broken)
 - Interactive timeline showing guessed years in ascending order
 - Guess if a song was released before, between, or after existing years
@@ -17,7 +17,6 @@ A web-based implementation of the Hytte Hits music party game with YouTube integ
 - Responsive design
 - RESTful API for song management
 - **Admin panel with:**
-  - Playlist management (create, edit, delete playlists)
   - User administration (create, edit, delete admin users)
   - Song management (add, edit, delete, bulk check, find alternatives)
   - Audit logging (track all admin actions)
@@ -74,8 +73,8 @@ A web-based implementation of the Hytte Hits music party game with YouTube integ
 
 5. **Play the game**
    - Open your browser and go to `http://localhost:8081`
-   - Enter team names
-   - Select a playlist from the dropdown (dynamically loaded from database)
+   - Select a year range
+   - Enter the players' names
    - Click "Start Game"
    - Enjoy!
 
@@ -83,8 +82,6 @@ A web-based implementation of the Hytte Hits music party game with YouTube integ
    - Go to `http://localhost:8081/admin`
    - Login with your admin credentials
    - Manage songs (add, edit, delete, check availability, find alternatives)
-   - Manage playlists (create, edit, delete)
-   - Playlists you create will automatically appear in the game selector
 
 ### Development Setup
 
@@ -98,24 +95,24 @@ DATABASE_URL=postgresql://hyttehits:hyttehits123@localhost:5432/hyttehits npm st
 
 ## How to Play
 
-1. **Setup**: Add the teams, or let players join from their phones, and select a year range or playlist
-2. **Play a Song**: The current team hears a random track from the selected playlist
-3. **Make a Guess**: The team guesses where the song belongs in their timeline:
+1. **Setup**: Add the players, or let them join from their phones, and select a year range
+2. **Play a Song**: A random song from the year range is played for the current player
+3. **Make a Guess**: The player guesses where the song belongs in their timeline:
    - Before all existing years
    - Between two years
    - After all existing years
 4. **Check Result**: The song's actual year is revealed
-   - If correct, the song is added to the timeline and the team scores a point
-   - If incorrect, the team doesn't score and loses their turn
-5. **Switch Teams**: The turn passes to the next team
-6. **Win**: First team to correctly place 10 songs in chronological order wins!
+   - If correct, the song is added to the player's timeline and gives a point
+   - If incorrect, the player doesn't score
+5. **Next Player**: The turn passes to the next player
+6. **Win**: First player to correctly place 10 songs in chronological order wins!
 
 ## Playing on Phones
 
-The setup screen shows a QR code (during a game it is behind "Deltag på mobil"). It opens `/join`, where a player enters a name and picks or creates a team. New teams can only be created before the game starts.
+The setup screen shows a QR code (during a game it is behind "Deltag på mobil"). It opens `/join`, where a player enters a name. Players that were added on the main screen, or whose phone is offline, can also be taken over by a phone. It is possible to join during a game; new players start with 0 points.
 
-- Phones show the team's timeline and the score. The video only plays on the main screen.
-- When it is their turn, everyone on the team can point at a position. This is shown live on the main screen. The first one to press "Lås svar" locks the team's guess.
+- Phones show the player's own timeline and the scores. The video only plays on the main screen.
+- When it is their turn, the player points at a position, which is shown live on the main screen, and presses "Lås svar" to lock the guess.
 - The song is not sent to the phones until it has been revealed.
 
 The main screen runs the game. `api/rooms.js` relays its public state to the phones, and their actions back, using server-sent events (`/api/rooms`). Rooms are kept in memory; the main screen and the phones reconnect by themselves if the API restarts.
@@ -125,7 +122,7 @@ The main screen runs the game. `api/rooms.js` relays its public state to the pho
 Open `/tv` in a browser on the TV. It is the same main screen with larger text, a layout that keeps clear of the screen edges, and full remote control support:
 
 - Arrows move the highlight, OK selects. On the year slider, left and right change the year; OK or down goes to the next handle.
-- Press OK on a team name to edit it, and OK again when done.
+- Press OK on a player's name to edit it, and OK again when done.
 - Back closes the QR code. Press it twice to leave the game.
 
 Android TV has no browser by default, so install one from the Play Store first. Phones join in the same way as with the normal main screen. The TV-only code is in `tv.js` and `tv.css`.
@@ -138,28 +135,7 @@ YouTube refuses to play embedded videos on `http://127.0.0.1`, so use `http://lo
 
 ## Reporting a Wrong Video
 
-Press "Forkert video" twice, during the song or on the result, if the video does not match the song. The round does not count, the same team gets a new song, and the song gets the status `wrong_video` so it is no longer played. It appears under "Broken Songs" in the admin panel; saving it there puts it back in the game. The availability check leaves these songs alone.
-
-## Playlist System
-
-Hytte Hits uses a flexible playlist system that allows you to organize songs in any way you want:
-
-- **Dynamic Playlists**: Playlists are loaded from the database, not hardcoded
-- **Create Custom Playlists**: Use the admin panel to create playlists like "80s Hits", "Danish Songs", "Rock Classics", etc.
-- **Multiple Playlists per Song**: Songs can belong to multiple playlists simultaneously
-- **Automatic Game Integration**: Any playlist you create will automatically appear in the game's playlist selector
-- **Default Playlists**: The system comes with two default playlists:
-  - **Modern** (2016-2026): 218 contemporary songs
-  - **Classic** (1954-2015): 902 timeless classics
-
-### Creating New Playlists
-
-1. Go to the admin panel at `http://localhost:8081/admin`
-2. Click the "Playlists" tab
-3. Click "Create New Playlist"
-4. Enter a name and optional description
-5. The playlist will immediately appear in the game selector
-6. Add songs to your new playlist through the "Add Song" or "All Songs" tabs
+Press "Forkert video" twice on the result, if the video does not match the song. The round does not count, the same player gets a new song, and the song gets the status `wrong_video` so it is no longer played. It appears under "Broken Songs" in the admin panel; saving it there puts it back in the game. The availability check leaves these songs alone.
 
 ## Database Schema
 
@@ -172,7 +148,6 @@ Hytte Hits uses a flexible playlist system that allows you to organize songs in 
 | artist       | VARCHAR   | Artist name                           |
 | year         | INTEGER   | Release year                          |
 | video_id     | VARCHAR   | YouTube video ID (unique)             |
-| playlist     | VARCHAR   | Playlist name (e.g., Modern, Classic)        |
 | status       | VARCHAR   | Song status (working/broken/wrong_video) |
 | last_checked | TIMESTAMP | Last time status was checked          |
 | created_at   | TIMESTAMP | Record creation time                  |
@@ -218,8 +193,8 @@ Hytte Hits uses a flexible playlist system that allows you to organize songs in 
 |-------------------|-----------|---------------------------------------|
 | id                | SERIAL    | Primary key                           |
 | video_id          | VARCHAR   | Foreign key to songs table            |
-| team_name         | VARCHAR   | Team that played the song             |
-| playlist          | VARCHAR   | Playlist name (e.g., Modern, Classic)        |
+| team_name         | VARCHAR   | Player who guessed                    |
+| playlist          | VARCHAR   | Year range of the game (older rows can have a playlist name) |
 | guessed_correctly | BOOLEAN   | Whether the guess was correct         |
 | session_id        | VARCHAR   | Browser session ID                    |
 | ip_address        | VARCHAR   | Client IP address (IPv4/IPv6)         |
@@ -238,21 +213,13 @@ Hytte Hits uses a flexible playlist system that allows you to organize songs in 
 #### All Songs Tab
 - View all songs in the database
 - Search and filter songs
-- Edit song details (title, artist, playlists, video ID)
+- Edit song details (title, artist, year, video ID)
 - Delete songs
 - Check all songs for YouTube availability (bulk operation)
 
-#### Playlists Tab
-- View all playlists with song counts
-- Create new playlists (e.g., "80s Hits", "Danish Songs")
-- Edit playlist names and descriptions
-- Delete playlists (protected - cannot delete playlists with songs)
-- **Playlists automatically appear in the game selector**
-
 #### Add Song Tab
 - Add new songs to the database
-- Required fields: YouTube Video ID, Title, Artist
-- Select one or more playlists for each song
+- Required fields: YouTube Video ID, Title, Artist, Year
 - Automatic validation
 
 #### Broken Songs Tab
@@ -280,19 +247,16 @@ Hytte Hits uses a flexible playlist system that allows you to organize songs in 
 #### Game Logs Tab
 - View game play statistics
 - Total plays count
-- Plays by playlist (Modern/Classic)
 - Success rate (percentage of correct guesses)
 - Most played songs leaderboard
 - Recent game plays log
-- Filter by playlist
 - Pagination support (50 records per page)
-- Track which team played each song
+- Track who guessed each song
 - See guess results (correct/incorrect)
 
 #### Statistics Tab
 - View database statistics in real-time
 - Total songs count
-- Songs by playlist (Modern/Classic)
 - Working vs Broken songs count
 - Unchecked songs count
 
@@ -316,23 +280,14 @@ Note: The script will prevent duplicate usernames and enforce minimum password l
 
 ### Public Endpoints
 
-#### Get All Playlists
-```
-GET /api/playlists
-Response: [
-  { "id": 1, "name": "Modern", "description": "Modern songs (2016-2025)", "song_count": "136" },
-  { "id": 2, "name": "Classic", "description": "Classic songs (1952-2025)", "song_count": "252" }
-]
-```
-
 #### Get All Songs
 ```
-GET /api/songs?playlist={Modern|Classic}&status={working|broken}
+GET /api/songs?status={working|broken}
 ```
 
 #### Get Random Song
 ```
-GET /api/songs/random?playlist={Modern|Classic}&exclude={videoId1,videoId2}
+GET /api/songs/random?exclude={videoId1,videoId2}
 ```
 
 #### Get Song by Video ID
@@ -379,8 +334,7 @@ Body: {
   "title": "Song Title",
   "artist": "Artist Name",
   "year": 2024,
-  "video_id": "YouTube_Video_ID",
-  "playlist": "Modern"
+  "video_id": "YouTube_Video_ID"
 }
 ```
 
@@ -392,7 +346,7 @@ Body: {
   "video_id": "new_video_id",
   "title": "Updated Title",
   "artist": "Updated Artist",
-  "playlist": "Classic"
+  "year": 2024
 }
 ```
 
@@ -421,8 +375,6 @@ GET /api/admin/stats
 Headers: { "Authorization": "Bearer <token>" }
 Response: {
   "total": 388,
-  "Modern": 136,
-  "Classic": 252,
   "working": 350,
   "broken": 10,
   "unchecked": 28
@@ -486,8 +438,8 @@ Log a song play (public endpoint):
 POST /api/game-logs
 Body: {
   "video_id": "dQw4w9WgXcQ",
-  "team_name": "Team 1",
-  "playlist": "Modern",
+  "player_name": "Anna",
+  "year_range": "1954-2026",
   "guessed_correctly": true,
   "session_id": "session_123456"
 }
@@ -495,7 +447,7 @@ Body: {
 
 Get game logs:
 ```
-GET /api/admin/game-logs?limit=50&offset=0&playlist=Modern
+GET /api/admin/game-logs?limit=50&offset=0
 Headers: { "Authorization": "Bearer <token>" }
 Response: {
   "logs": [...],
@@ -511,10 +463,6 @@ GET /api/admin/game-stats
 Headers: { "Authorization": "Bearer <token>" }
 Response: {
   "totalPlays": 500,
-  "byPlaylist": {
-    "Modern": 300,
-    "Classic": 200
-  },
   "mostPlayed": [...],
   "successRate": {
     "correct": 350,
@@ -531,16 +479,6 @@ The application automatically tracks song availability:
 - When a YouTube video fails to load, the song is marked as "broken" in the database
 - Only "working" songs are returned in random song queries
 - This ensures a smooth gameplay experience without broken videos
-
-## Playlists
-
-### Modern Playlist (2016-2026)
-200+ popular songs from recent years including hits from:
-- The Weeknd, Taylor Swift, Drake, Olivia Rodrigo, Harry Styles, and many more!
-
-### Classic Playlist (1950s-2015)
-Iconic songs spanning 60+ years of music history including:
-- The Beatles, Queen, Michael Jackson, Madonna, and more!
 
 ## File Structure
 

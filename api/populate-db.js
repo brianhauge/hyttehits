@@ -77,47 +77,9 @@ async function populateDatabase() {
     }
     console.log(`Inserted ${inserted} songs`);
     
-    // Assign songs to playlists based on year
-    // Modern: 2016-2025
-    await client.query(`
-      INSERT INTO song_playlists (song_id, playlist_id)
-      SELECT s.id, c.id
-      FROM songs s
-      CROSS JOIN playlists c
-      WHERE c.name = 'Modern' AND s.year >= 2016
-      ON CONFLICT DO NOTHING
-    `);
-    
-    // Classic: 1952-2015
-    await client.query(`
-      INSERT INTO song_playlists (song_id, playlist_id)
-      SELECT s.id, c.id
-      FROM songs s
-      CROSS JOIN playlists c
-      WHERE c.name = 'Classic' AND s.year < 2016
-      ON CONFLICT DO NOTHING
-    `);
-    
-    // Get counts by playlist
-    const modernResult = await client.query(`
-      SELECT COUNT(DISTINCT s.id) 
-      FROM songs s 
-      JOIN song_playlists sc ON s.id = sc.song_id 
-      JOIN playlists c ON sc.playlist_id = c.id 
-      WHERE c.name = $1
-    `, ['Modern']);
-    const classicResult = await client.query(`
-      SELECT COUNT(DISTINCT s.id) 
-      FROM songs s 
-      JOIN song_playlists sc ON s.id = sc.song_id 
-      JOIN playlists c ON sc.playlist_id = c.id 
-      WHERE c.name = $1
-    `, ['Classic']);
     const totalResult = await client.query('SELECT COUNT(*) FROM songs');
     
     console.log('Database populated successfully!');
-    console.log(`Modern songs: ${modernResult.rows[0].count}`);
-    console.log(`Classic songs: ${classicResult.rows[0].count}`);
     console.log(`Total songs: ${totalResult.rows[0].count}`);
     
   } catch (err) {

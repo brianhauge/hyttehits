@@ -104,7 +104,6 @@ function showAdmin() {
     document.getElementById('adminScreen').classList.remove('hidden');
     loadAllSongs();
     loadStats();
-    loadPlaylistsForForms();
 }
 
 function showMessage(elementId, message, type = 'success') {
@@ -142,8 +141,6 @@ function switchTab(tabName) {
     } else if (tabName === 'game') {
         loadGameLogs();
         loadGameStats();
-    } else if (tabName === 'playlists') {
-        loadPlaylists();
     }
 }
 
@@ -189,34 +186,6 @@ document.getElementById('searchInput').addEventListener('input', (e) => {
 
 // Load All Songs
 let allSongs = [];
-let playlistsForForms = [];
-
-async function loadPlaylistsForForms() {
-    try {
-        const data = await apiRequest('/admin/playlists');
-        playlistsForForms = data;
-        populatePlaylistCheckboxes();
-    } catch (error) {
-        console.error('Error loading playlists for forms:', error);
-    }
-}
-
-function populatePlaylistCheckboxes() {
-    const addContainer = document.getElementById('addPlaylistsCheckboxes');
-    const editContainer = document.getElementById('editPlaylistsCheckboxes');
-    
-    const checkboxHTML = playlistsForForms.map(cat => `
-        <div style="margin-bottom: 8px;">
-            <label style="display: flex; align-items: center; cursor: pointer;">
-                <input type="checkbox" name="playlist" value="${cat.id}" style="margin-right: 8px;">
-                <span>${escapeHtml(cat.name)}${cat.description ? ` - ${escapeHtml(cat.description)}` : ''}</span>
-            </label>
-        </div>
-    `).join('');
-    
-    addContainer.innerHTML = checkboxHTML;
-    editContainer.innerHTML = checkboxHTML;
-}
 
 async function loadAllSongs() {
     try {
@@ -238,21 +207,12 @@ function displaySongs(songs) {
         return;
     }
     
-    tbody.innerHTML = songs.map(song => {
-        // Format playlists
-        let playlistsText = '';
-        if (song.playlists && Array.isArray(song.playlists) && song.playlists.length > 0) {
-            playlistsText = song.playlists.map(c => c.name).join(', ');
-        } else {
-            playlistsText = '-';
-        }
-        
-        return `
+    tbody.innerHTML = songs.map(song => `
         <tr>
             <td>${escapeHtml(song.video_id)}</td>
             <td>${escapeHtml(song.title)}</td>
             <td>${escapeHtml(song.artist)}</td>
-            <td>${escapeHtml(playlistsText)}</td>
+            <td>${song.year}</td>
             <td><span class="status-badge status-${song.status || 'unknown'}">${song.status || 'unknown'}</span></td>
             <td>${song.last_checked ? new Date(song.last_checked).toLocaleString() : 'Never'}</td>
             <td class="action-btns">
@@ -260,8 +220,7 @@ function displaySongs(songs) {
                 <button class="btn btn-danger" onclick="deleteSong('${song.video_id}')">Delete</button>
             </td>
         </tr>
-    `;
-    }).join('');
+    `).join('');
 }
 
 // Edit Song
@@ -276,19 +235,6 @@ function editSong(videoId) {
     document.getElementById('editArtist').value = song.artist;
     document.getElementById('editYear').value = song.year;
     
-    // Uncheck all checkboxes first
-    document.querySelectorAll('#editPlaylistsCheckboxes input[type="checkbox"]').forEach(cb => {
-        cb.checked = false;
-    });
-    
-    // Check the playlists that belong to this song
-    if (song.playlists && Array.isArray(song.playlists)) {
-        song.playlists.forEach(cat => {
-            const checkbox = document.querySelector(`#editPlaylistsCheckboxes input[value="${cat.id}"]`);
-            if (checkbox) checkbox.checked = true;
-        });
-    }
-    
     document.getElementById('editModal').classList.remove('hidden');
 }
 
@@ -298,23 +244,12 @@ document.getElementById('editSongForm').addEventListener('submit', async (e) => 
     
     const originalVideoId = document.getElementById('editOriginalVideoId').value;
     
-    // Get selected playlists
-    const selectedPlaylists = Array.from(
-        document.querySelectorAll('#editPlaylistsCheckboxes input[type="checkbox"]:checked')
-    ).map(cb => parseInt(cb.value));
-    
-    if (selectedPlaylists.length === 0) {
-        showMessage('editSongMessage', 'Please select at least one playlist', 'error');
-        return;
-    }
-    
     const formData = {
         video_id: document.getElementById('editVideoId').value,
         title: document.getElementById('editTitle').value,
         artist: document.getElementById('editArtist').value,
         year: parseInt(document.getElementById('editYear').value),
-        status: 'working',
-        playlists: selectedPlaylists
+        status: 'working'
     };
     
     try {
@@ -354,7 +289,6 @@ document.querySelectorAll('.modal-close').forEach(btn => {
     btn.addEventListener('click', () => {
         document.getElementById('editModal').classList.add('hidden');
         document.getElementById('userModal').classList.add('hidden');
-        document.getElementById('playlistModal').classList.add('hidden');
     });
 });
 
@@ -377,22 +311,11 @@ async function deleteSong(videoId) {
 document.getElementById('addSongForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     
-    // Get selected playlists
-    const selectedPlaylists = Array.from(
-        document.querySelectorAll('#addPlaylistsCheckboxes input[type="checkbox"]:checked')
-    ).map(cb => parseInt(cb.value));
-    
-    if (selectedPlaylists.length === 0) {
-        showMessage('addSongMessage', 'Please select at least one playlist', 'error');
-        return;
-    }
-    
     const formData = {
         video_id: document.getElementById('addVideoId').value,
         title: document.getElementById('addTitle').value,
         artist: document.getElementById('addArtist').value,
-        year: parseInt(document.getElementById('addYear').value),
-        playlists: selectedPlaylists
+        year: parseInt(document.getElementById('addYear').value)
     };
     
     try {
@@ -403,11 +326,6 @@ document.getElementById('addSongForm').addEventListener('submit', async (e) => {
         
         showMessage('addSongMessage', 'Song added successfully!', 'success');
         document.getElementById('addSongForm').reset();
-        
-        // Uncheck all playlist checkboxes
-        document.querySelectorAll('#addPlaylistsCheckboxes input[type="checkbox"]').forEach(cb => {
-            cb.checked = false;
-        });
         
         // Reload songs in background
         loadAllSongs();
@@ -491,21 +409,12 @@ function displayBrokenSongs(songs) {
         return;
     }
     
-    tbody.innerHTML = songs.map(song => {
-        // Format playlists
-        let playlistsText = '';
-        if (song.playlists && Array.isArray(song.playlists) && song.playlists.length > 0) {
-            playlistsText = song.playlists.map(c => c.name).join(', ');
-        } else {
-            playlistsText = '-';
-        }
-        
-        return `
+    tbody.innerHTML = songs.map(song => `
         <tr>
             <td>${escapeHtml(song.video_id)}</td>
             <td>${escapeHtml(song.title)}</td>
             <td>${escapeHtml(song.artist)}</td>
-            <td>${escapeHtml(playlistsText)}</td>
+            <td>${song.year}</td>
             <td><span class="status-badge status-${song.status}">${song.status === 'wrong_video' ? 'wrong video' : song.status}</span></td>
             <td>${song.last_checked ? new Date(song.last_checked).toLocaleString() : 'Never'}</td>
             <td class="action-btns">
@@ -514,8 +423,7 @@ function displayBrokenSongs(songs) {
                 <button class="btn btn-danger" onclick="deleteSong('${song.video_id}')">Delete</button>
             </td>
         </tr>
-    `;
-    }).join('');
+    `).join('');
 }
 
 // Find Alternative - Automated
@@ -627,8 +535,6 @@ async function loadStats() {
         const data = await apiRequest('/admin/stats');
         
         document.getElementById('statTotal').textContent = data.total;
-        document.getElementById('statModern').textContent = data.modern;
-        document.getElementById('statClassic').textContent = data.classic;
         document.getElementById('statWorking').textContent = data.working;
         document.getElementById('statBroken').textContent = data.broken;
         document.getElementById('statUnchecked').textContent = data.unchecked;
@@ -864,10 +770,7 @@ const gameLimit = 50;
 
 async function loadGameLogs() {
     try {
-        const playlist = document.getElementById('gamePlaylistFilter').value;
-        
-        let url = `/admin/game-logs?limit=${gameLimit}&offset=${gamePage * gameLimit}`;
-        if (playlist) url += `&playlist=${playlist}`;
+        const url = `/admin/game-logs?limit=${gameLimit}&offset=${gamePage * gameLimit}`;
         
         const data = await apiRequest(url);
         displayGameLogs(data);
@@ -883,8 +786,6 @@ async function loadGameStats() {
         const stats = await apiRequest('/admin/game-stats');
         
         document.getElementById('gameTotalPlays').textContent = stats.totalPlays || 0;
-        document.getElementById('gameModernPlays').textContent = stats.byPlaylist?.Modern || 0;
-        document.getElementById('gameClassicPlays').textContent = stats.byPlaylist?.Classic || 0;
         document.getElementById('gameSuccessRate').textContent = stats.successRate ? 
             `${stats.successRate.percentage}%` : '0%';
         
@@ -935,11 +836,6 @@ document.getElementById('refreshGameBtn').addEventListener('click', () => {
     loadGameStats();
 });
 
-document.getElementById('gamePlaylistFilter').addEventListener('change', () => {
-    gamePage = 0;
-    loadGameLogs();
-});
-
 document.getElementById('gamePrevBtn').addEventListener('click', () => {
     if (gamePage > 0) {
         gamePage--;
@@ -950,127 +846,6 @@ document.getElementById('gamePrevBtn').addEventListener('click', () => {
 document.getElementById('gameNextBtn').addEventListener('click', () => {
     gamePage++;
     loadGameLogs();
-});
-
-// ============================================
-// PLAYLIST MANAGEMENT
-// ============================================
-
-let allPlaylists = [];
-
-async function loadPlaylists() {
-    try {
-        const data = await apiRequest('/admin/playlists');
-        allPlaylists = data;
-        displayPlaylists(allPlaylists);
-    } catch (error) {
-        console.error('Error loading playlists:', error);
-        document.getElementById('playlistsTableBody').innerHTML = 
-            `<tr><td colspan="6" class="loading">Error loading playlists: ${error.message}</td></tr>`;
-    }
-}
-
-function displayPlaylists(playlists) {
-    const tbody = document.getElementById('playlistsTableBody');
-    
-    if (playlists.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="6" class="loading">No playlists found</td></tr>';
-        return;
-    }
-    
-    tbody.innerHTML = playlists.map(playlist => `
-        <tr>
-            <td>${playlist.id}</td>
-            <td>${escapeHtml(playlist.name)}</td>
-            <td>${escapeHtml(playlist.description || '')}</td>
-            <td>${playlist.song_count}</td>
-            <td>${new Date(playlist.created_at).toLocaleString()}</td>
-            <td class="action-btns">
-                <button class="btn btn-secondary" onclick="editPlaylist(${playlist.id})">Edit</button>
-                <button class="btn btn-danger" onclick="deletePlaylist(${playlist.id})">Delete</button>
-            </td>
-        </tr>
-    `).join('');
-}
-
-// Add Playlist Button
-document.getElementById('addPlaylistBtn').addEventListener('click', () => {
-    document.getElementById('playlistModalTitle').textContent = 'Add Playlist';
-    document.getElementById('playlistId').value = '';
-    document.getElementById('playlistName').value = '';
-    document.getElementById('playlistDescription').value = '';
-    document.getElementById('playlistModal').classList.remove('hidden');
-});
-
-// Edit Playlist
-function editPlaylist(id) {
-    const playlist = allPlaylists.find(c => c.id === id);
-    if (!playlist) return;
-    
-    document.getElementById('playlistModalTitle').textContent = 'Edit Playlist';
-    document.getElementById('playlistId').value = playlist.id;
-    document.getElementById('playlistName').value = playlist.name;
-    document.getElementById('playlistDescription').value = playlist.description || '';
-    document.getElementById('playlistModal').classList.remove('hidden');
-}
-
-// Delete Playlist
-async function deletePlaylist(id) {
-    const playlist = allPlaylists.find(c => c.id === id);
-    if (!playlist) return;
-    
-    if (parseInt(playlist.song_count) > 0) {
-        alert(`Cannot delete playlist "${playlist.name}" because it has ${playlist.song_count} songs associated with it. Remove songs from this playlist first.`);
-        return;
-    }
-    
-    if (!confirm(`Are you sure you want to delete playlist "${playlist.name}"?`)) {
-        return;
-    }
-    
-    try {
-        await apiRequest(`/admin/playlists/${id}`, { method: 'DELETE' });
-        alert('Playlist deleted successfully!');
-        loadPlaylists();
-    } catch (error) {
-        alert(`Error deleting playlist: ${error.message}`);
-    }
-}
-
-// Playlist Form Submit
-document.getElementById('playlistForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    
-    const playlistId = document.getElementById('playlistId').value;
-    const formData = {
-        name: document.getElementById('playlistName').value,
-        description: document.getElementById('playlistDescription').value
-    };
-    
-    try {
-        if (playlistId) {
-            // Update
-            await apiRequest(`/admin/playlists/${playlistId}`, {
-                method: 'PUT',
-                body: JSON.stringify(formData)
-            });
-            showMessage('playlistMessage', 'Playlist updated successfully!', 'success');
-        } else {
-            // Create
-            await apiRequest('/admin/playlists', {
-                method: 'POST',
-                body: JSON.stringify(formData)
-            });
-            showMessage('playlistMessage', 'Playlist created successfully!', 'success');
-        }
-        
-        setTimeout(() => {
-            document.getElementById('playlistModal').classList.add('hidden');
-            loadPlaylists();
-        }, 1500);
-    } catch (error) {
-        showMessage('playlistMessage', error.message, 'error');
-    }
 });
 
 // Helper Functions
